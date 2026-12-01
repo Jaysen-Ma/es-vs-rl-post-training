@@ -340,6 +340,14 @@ existing files of the same names:
 - `delta_by_module_SCALE.png`: changes and their sizes by module.
 - `delta_by_depth_SCALE.png`: change size against transformer layer index.
 
+To reproduce Figure 2 of the manuscript, use the saved CSVs for both model sizes.
+From the repository root, run the following command to write the two-panel vector
+figure to `writeup/figures/weight_change.pdf`.
+
+```bash
+uv run --locked --group analysis python scripts/plot_weight_figure.py /data/weight-comparisons
+```
+
 Histogram reconstruction and numerical helpers live in
 `src/es_capacity/analysis/weights.py`. Figure rendering lives in `weight_plots.py`
 and uses Matplotlib's headless Agg backend; the CLI is in

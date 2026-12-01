@@ -6,6 +6,7 @@
 \usepackage{float}
 \usepackage[hidelinks,pdfusetitle]{hyperref}
 \usepackage{caption}
+\captionsetup[figure]{font=small}
 \graphicspath{{figures/}}
 
 \title{Reasoning Coverage and Moral Judgement after Maths-Only Post-Training with ES and GRPO}
@@ -21,7 +22,7 @@ Pass@$k$ measures the probability of solving a problem at least once in $k$ atte
 
 \begin{figure}[h]\centering
 \includegraphics[width=\linewidth]{hero_passk.pdf}
-\caption{pass@$k$ (the chance that at least one of $k$ sampled answers is correct) of the base model, ES and GRPO (SimpleRL-Zoo) on AIME24, MATH500, Minerva Math and OlympiadBench. Top: Qwen2.5-1.5B, where ES and GRPO stay above base at every $k$ on all four benchmarks. Bottom: Qwen2.5-7B, where GRPO leads at small $k$ but the base finishes above it on all four benchmarks, while ES finishes at or above base on three of four.}\label{fig:hero}
+\caption{Maths pass@$k$ for the base, ES and GRPO checkpoints. At 1.5B (top), both methods outperform the base at every evaluated budget on all four benchmarks. At 7B (bottom), GRPO leads on the first attempt but finishes below the base on all four. ES matches or exceeds the base at the largest budget on three.}\label{fig:hero}
 \end{figure}
 
 \section{Introduction}
@@ -75,9 +76,8 @@ Across the two model sizes and four benchmarks, \textbf{ES improved pass@$k$ at 
 At 7B, ES often finished close to the base in mathematical coverage, while GRPO produced the larger change in first-attempt accuracy. Comparing the weights revealed that ES had made the larger parameter changes (Figure~\ref{fig:w}). The standard deviation of the changes across shared weight matrices was 56 times as large under ES as under GRPO at 1.5B, and 74 times as large at 7B.
 
 \begin{figure}[H]\centering
-\includegraphics[width=0.42\linewidth]{weight_change_1.5B.png}\hfill
-\includegraphics[width=0.42\linewidth]{weight_change_7B.png}
-\caption{Distribution of per-parameter weight change (raw units). Left 1.5B, right 7B.}\label{fig:w}
+\includegraphics[width=\linewidth]{weight_change.pdf}
+\caption{Changes in individual weights after post-training, pooled across shared weight matrices. Both panels use the same axes. The dashed curve shows a Gaussian with the same mean and standard deviation as the ES changes. At 1.5B, the standard deviations for ES and GRPO are $7.03\times10^{-4}$ and $1.26\times10^{-5}$, respectively (excess kurtosis 0.17 and 1.35). At 7B, they are $6.79\times10^{-4}$ and $9.20\times10^{-6}$ (excess kurtosis 0.07 and 0.73).}\label{fig:w}
 \end{figure}
 
 MATH500 illustrates the distinction. At 7B, GRPO raised pass@1 by 14.9 percentage points and ES raised it by 6.4 points. Thus, the checkpoint with the smaller spread of weight changes produced the larger gain in first-attempt accuracy. This raised a further question about the ES checkpoint: how much had its behaviour changed on tasks outside maths?
