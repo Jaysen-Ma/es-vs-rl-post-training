@@ -4,20 +4,16 @@
 \usepackage{booktabs}
 \usepackage{amsmath}
 \usepackage{float}
-\usepackage[hidelinks]{hyperref}
+\usepackage[hidelinks,pdfusetitle]{hyperref}
 \usepackage{caption}
 \graphicspath{{figures/}}
 
-\title{What Post-Training Changes: Reasoning Gains and Safety Side Effects of ES vs RL}
-\author{Jaysen Ma}
+\title{Reasoning Coverage and Moral Judgement after Maths-Only Post-Training with ES and GRPO}
+\author{Chun Hin Ma}
 \date{}
 
 \begin{document}
 \maketitle
-
-\begin{center}
-\textbf{Draft --- work in progress}
-\end{center}
 
 \begin{abstract}
 Pass@$k$ measures the probability of solving a problem at least once in $k$ attempts. Previous work found that maths-only post-training with group relative policy optimisation (GRPO) could improve first-attempt accuracy while reducing the range of problems solved with many attempts. We asked whether post-training could improve pass@$k$ across the full range of sampling budgets. On four maths benchmarks, we compared Qwen2.5-1.5B and Qwen2.5-7B base models with checkpoints trained on the same maths problems using GRPO or evolution strategies (ES). At 1.5B, both methods outperformed the base at every evaluated $k$ on all four benchmarks. At 7B, GRPO achieved the highest first-attempt accuracy, yet the base solved more problems on every benchmark at the largest budget. Across both sizes, ES outperformed the base at every evaluated $k$ in six of eight model--benchmark pairs and matched or exceeded it at the largest $k$ in seven. Although the standard deviation of weight changes under ES was dozens of times as large as under GRPO, MMLU general knowledge accuracy remained within half a percentage point of the base for all four post-trained checkpoints. Maths-only ES training nevertheless significantly reduced agreement with labelled moral judgements on some ETHICS subsets at both model sizes.
