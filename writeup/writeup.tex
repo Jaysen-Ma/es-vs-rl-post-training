@@ -39,7 +39,7 @@ Previous work reported that GRPO improved pass@1 but reduced coverage at large $
 
 At 1.5B, both methods improved pass@$k$ at every evaluated budget on all four benchmarks. At 7B, GRPO produced the largest first-attempt gains but fell below the base at the largest budget on all four. ES improved on the base throughout the curve on two benchmarks, matched it at the largest budget on a third, and fell below it on the fourth. This raised a further question about what it means for a post-trained model to remain close to its base. At 7B, ES often retained similar coverage at large $k$, even though its per-parameter weight changes had a much larger standard deviation than GRPO's. We therefore examined whether performance also remained stable beyond maths. MMLU scores changed little, while ES significantly reduced agreement with labelled moral judgements on some ETHICS subsets at both model sizes~\cite{ethics}.
 
-Section~\ref{sec:setup} describes the checkpoints, training conditions, and evaluations. Section~\ref{sec:results} presents the pass@$k$ curves, weight measurements, and results beyond maths. Section~\ref{sec:discussion} discusses how model size and training conditions may shape these findings, and Section~5 concludes.
+Section~\ref{sec:setup} describes the checkpoints, training conditions, and evaluations. Section~\ref{sec:results} presents the pass@$k$ curves, weight measurements, and results beyond maths. Section~\ref{sec:discussion} discusses how model size and training conditions may shape these findings, and Section~\ref{sec:conclusion} concludes.
 
 \section{Study design and evaluation}\label{sec:setup}
 We compared each post-trained checkpoint with the base model from which it was trained. We first measured how maths performance changed as the number of attempts per problem increased. We then measured how far the weights had moved and evaluated the same checkpoints on general knowledge and moral judgement.
@@ -123,6 +123,11 @@ We studied two sizes from one model family, with one training run per method at 
 \item \textbf{Does the direction of weight movement explain the difference between ES and GRPO?} At equal distances from the base checkpoint along each update direction, how do first-attempt accuracy and coverage change?
 \item \textbf{How general is the shift in moral judgements?} Does the 7B ES model still identify fewer scenarios as wrong when the question is rephrased or the model answers in its own words?
 \end{enumerate}
+
+\section{Conclusion}\label{sec:conclusion}
+Maths-only post-training can improve pass@$k$ across the full range of sampling budgets we evaluated. At 1.5B, both ES and GRPO did so on all four benchmarks. At 7B, GRPO gave the largest first-attempt gains, yet the base model solved more problems on every benchmark at the largest budget. Across both sizes, ES exceeded the base at every evaluated $k$ in six of eight model--benchmark comparisons and matched or exceeded it at the largest $k$ in seven. For these checkpoints, first-attempt accuracy alone would have given a different account of which method performed best.
+
+The same checkpoints also showed why the size of a weight update gives an incomplete picture of its effects. ES produced much larger changes to the weights than GRPO, while its high-budget maths coverage often remained close to the base model's. General knowledge accuracy on MMLU also remained close to base, yet ES significantly reduced agreement with labelled moral judgements on some ETHICS subsets at both model sizes. Evaluating a maths-trained model across sampling budgets revealed which problems it could still solve. Evaluating it beyond maths revealed changes in how it answered questions it had never been trained to improve on.
 
 \paragraph{Code and checkpoints.} \url{https://github.com/Jaysen-Ma/es-vs-rl-post-training}; ES checkpoints at \url{https://huggingface.co/zocrate/Qwen2.5-1.5B-ES-math} and \url{https://huggingface.co/zocrate/Qwen2.5-7B-ES-math}.
 
