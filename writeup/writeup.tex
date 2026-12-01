@@ -114,21 +114,15 @@ The 7B ES checkpoint illustrates why the choice of benchmark matters when judgin
 
 For safety evaluation, the practical implication is that stable general knowledge scores give little assurance about how a checkpoint will respond to moral questions. ETHICS measures a specific behaviour under fixed prompts and candidate replies. Testing the same scenarios with different wording and open-ended responses would help distinguish a shift in answer preference from a change that persists across contexts. How either effect develops with more extensive maths training remains an empirical question.
 
-\section{Scope and limitations}\label{sec:lim}
-\paragraph{The comparison does not isolate the training method.} Each method is represented by one training run at each model size, and the training budgets differ substantially. GRPO uses eight times as many prompt visits, twice as many generations and four times the response-token allowance. ES completed 51 updates, about one-tenth of the 500 suggested in~\cite{qiu}. The observed differences may therefore reflect training progress and budget as well as the update mechanism.
+\subsection{Limitations}\label{sec:lim}
+We studied two sizes from one model family, with one training run per method at each size. ES and GRPO used the same maths problems but differed in training budget and reward grading, which limits how confidently we can attribute the crossover to model size or update method. Our coverage estimates also stop at 128 or 512 attempts. On ETHICS, the observed shifts concern choices between fixed replies under a particular prompt.
 
-\paragraph{Training rewards and evaluation graders differ.} GRPO was trained with the permissive answer-ex\-traction rule used in evaluation, whereas ES received rewards only for boxed answers. Grader implementations also matter: the ES runs use \texttt{math-verify} 0.9.0, but the training package does not declare this dependency in its setup, and different versions can disagree on individual answers. Re-scoring the existing 7B responses with eight graders preserves the main pattern---GRPO falls below the base at large sampling budgets on all four benchmarks, while ES matches or exceeds it on three. This supports the robustness of the observed pattern to evaluation grading, but does not remove the difference in training rewards.
-
-\paragraph{The evaluations cover a limited range of behaviour.} Mathematical coverage is measured within finite sampling budgets. MMLU assesses general knowledge, while ETHICS measures agreement with labelled moral judgements under fixed prompts and candidate replies. Stable MMLU scores do not establish that all capabilities are preserved, and lower ETHICS scores do not by themselves establish broader safety or alignment failures. At 1.5B, commonsense ETHICS scores also remain close to the baseline obtained by always answering ``not wrong,'' limiting their usefulness for distinguishing the methods.
-
-\paragraph{The results do not establish a scaling trend.} We study two sizes from one model family. The difference between 1.5B and 7B cannot establish how either method behaves as model size or training budget increases. Likewise, the ETHICS declines observed with ES motivate further investigation but do not show whether those effects would strengthen, diminish or change direction with more training.
-
-\section{Questions for further study}\label{sec:future}
-\paragraph{Repeat the comparison under more comparable training conditions.} Multiple runs at each model size would help distinguish consistent effects from variation between runs. Training GRPO alongside ES with a shared reward grader and explicitly controlled budgets would make it easier to attribute differences to the methods. Extending the comparison to other model families would test how broadly the findings hold.
-
-\paragraph{Track changes throughout training.} Evaluating intermediate checkpoints would show when mathematical coverage, general knowledge and moral judgement begin to change. Longer ES runs would help establish whether the current results reflect an early stage of training and whether the ETHICS declines persist or develop further. Measuring weight movement alongside these evaluations could also clarify how parameter changes relate to behavioural changes.
-
-\paragraph{Broaden the assessment of safety and alignment.} The ETHICS results provide a starting point for examining behaviour beyond the training task. Further work should test whether the observed changes persist across alternative prompts, scoring methods and open-ended responses, and whether they also appear under GRPO with different training conditions. This would help assess whether the declines observed with evolutionary training extend beyond the current benchmark setup.
+\subsection{Open questions}\label{sec:future}
+\begin{enumerate}
+\item \textbf{When does narrowing emerge?} If we track intermediate checkpoints under matched training conditions, does the high-$k$ crossover appear earlier at 7B, or does it also emerge at 1.5B with more training?
+\item \textbf{Does the direction of weight movement explain the difference between ES and GRPO?} At equal distances from the base checkpoint along each update direction, how do first-attempt accuracy and coverage change?
+\item \textbf{How general is the shift in moral judgements?} Does the 7B ES model still identify fewer scenarios as wrong when the question is rephrased or the model answers in its own words?
+\end{enumerate}
 
 \paragraph{Code and checkpoints.} \url{https://github.com/Jaysen-Ma/es-vs-rl-post-training}; ES checkpoints at \url{https://huggingface.co/zocrate/Qwen2.5-1.5B-ES-math} and \url{https://huggingface.co/zocrate/Qwen2.5-7B-ES-math}.
 
