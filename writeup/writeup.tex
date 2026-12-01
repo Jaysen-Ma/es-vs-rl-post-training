@@ -173,6 +173,19 @@ The 1.5B commonsense results offer little separation between methods: all three 
 
 These findings show that maths-only evolutionary post-training can improve mathematical performance and preserve general knowledge scores while changing responses to moral questions. They motivate examining how these effects develop under more extensive evolutionary training and what they might imply for safety and alignment. The evaluation remains narrow: it uses fixed prompts and candidate replies without a chat template, and does not establish how the models would behave in open-ended interactions.
 
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Narrowing and model size}
+Why does GRPO improve pass@$k$ over the base at every evaluated sampling budget at 1.5B, while at 7B the base overtakes GRPO on all four benchmarks as the number of attempts grows?
+
+What does it mean to preserve coverage when the set of problems solved changes? On Minerva Math, the 7B base and ES checkpoints each solved 179 of 272 problems within 128 attempts, with eight problems solved only by the base and eight only by ES.
+
+\subsection{Weight movement and sensitivity across capabilities}
+How sensitive are first-attempt accuracy, reasoning coverage and general knowledge to the direction in which post-training moves the weights? At 7B, the standard deviation of parameter changes was 74 times larger under ES than under GRPO, yet GRPO produced the larger pass@1 gain on every maths benchmark.
+
+\subsection{Responses to moral questions}
+What accounts for the 7B ES model's lower agreement with the commonsense ETHICS labels after maths-only training? When asked whether a scenario was wrong, the base model selected \emph{yes} on 14.7\% of items and the ES model on 5.5\%.
+
 \section{Scope and limitations}\label{sec:lim}
 \paragraph{The comparison does not isolate the training method.} Each method is represented by one training run at each model size, and the training budgets differ substantially. GRPO uses eight times as many prompt visits, twice as many generations and four times the response-token allowance. ES runs for 50 iterations, one-tenth of the 500 suggested in~\cite{qiu}. The observed differences may therefore reflect training progress and budget as well as the update mechanism.
 
