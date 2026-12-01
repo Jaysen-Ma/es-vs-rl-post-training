@@ -41,33 +41,29 @@ At 1.5B, both methods improved pass@$k$ at every evaluated budget on all four be
 
 Section~\ref{sec:setup} describes the checkpoints, training conditions, and evaluations. Section~\ref{sec:results} presents the pass@$k$ curves, weight measurements, and results beyond maths. Section~\ref{sec:discussion} discusses how model size and training conditions may shape these findings, and Section~5 concludes.
 
-\section{Models, training and evaluation}\label{sec:setup}
-\paragraph{Models and training data.} We study Qwen2.5-1.5B and Qwen2.5-7B. At each size, we compare the base model with an ES checkpoint trained for this study and a publicly available GRPO checkpoint from SimpleRL-Zoo~\cite{simplerl}. Both post-training methods use the same dataset of 8,523 level-3-to-5 MATH problems. We refer to the six models as 1.5B-Base, 1.5B-ES, 1.5B-GRPO, 7B-Base, 7B-ES and 7B-GRPO.
+\section{Study design and evaluation}\label{sec:setup}
+We compared each post-trained checkpoint with the base model from which it was trained. We first measured how maths performance changed as the number of attempts per problem increased. We then measured how far the weights had moved and evaluated the same checkpoints on general knowledge and moral judgement.
 
-\paragraph{ES training.} We follow the full-parameter ES method and implementation in~\cite{qiu}, using the same hyperparameters at both model sizes. Each run uses a population of 32 perturbations, batches of 256 prompts and 50 training iterations. The perturbation scale is $\sigma = 0.001$, the learning rate is $\alpha = \sigma/2 = 0.0005$, and responses are limited to 2,048 tokens.
+\subsection{Checkpoints and training conditions}
+At each of two model sizes, Qwen2.5-1.5B and Qwen2.5-7B, we evaluated three checkpoints: the pretrained base model, an ES checkpoint trained for this study~\cite{qiu}, and a GRPO checkpoint released by SimpleRL-Zoo~\cite{simplerl}. Both post-training methods used the same 8,523 level-3 to level-5 MATH problems.
 
-\paragraph{GRPO checkpoints and training budgets.} The SimpleRL-Zoo checkpoints use the same problem set but a larger training budget. Compared with ES, GRPO makes eight times as many prompt visits, generates twice as many responses and allows four times as many tokens per response. The comparison therefore shares training data but does not match training compute.
+For ES, we evaluated 32 random perturbations of the model weights on the same batch of up to 256 problems. Each perturbed model generated one response per problem. We scored the final boxed answer, averaged the reward over the batch, and used the relative rewards of the 32 perturbations to update the weights. Both model sizes used a perturbation scale of 0.001, a learning rate of 0.0005, and a limit of 2,048 tokens per response. Each run completed 51 updates.
 
-\begin{table}[H]\centering\small
-\begin{tabular}{lccccccc}\toprule
- & Prompts/step & Steps & Samples per prompt & Prompt visits & Epochs & Generations & Token cap\\\midrule
-ES & 256 & 50 & 32 (population) & 12,800 & 1.50 & 409,600 & 2,048\\
-GRPO & 1,024 & $\sim$100 & 8 (rollouts) & 102,400 & 12.01 & 819,200 & 8,192\\
-GRPO/ES & 4$\times$ & 2$\times$ & 0.25$\times$ & 8$\times$ & 8$\times$ & 2$\times$ & 4$\times$\\\bottomrule
-\end{tabular}
-\caption{Training budgets for ES and GRPO. Prompt visits count repeated presentations of training problems; generations count the responses produced across those visits.}
-\label{tab:budget}
-\end{table}
+The published GRPO recipe used batches of 1,024 prompts, eight responses per prompt, and a limit of 8,192 tokens per response. Over approximately 100 updates, this amounts to roughly eight times as many prompt visits and twice as many generated responses as in our ES runs. The reward graders also differed. ES required a boxed answer, while the GRPO grader could extract an answer from unboxed text. The comparison therefore measures the effects of the two training recipes, with training data and evaluation conditions held in common.
 
-\paragraph{Mathematical evaluation.} We evaluate AIME24 (30 problems), MATH500 (500), Minerva Math (272) and OlympiadBench (675). We sample 512 responses per problem on AIME24 and 128 on each of the other benchmarks. All models use the same evaluation settings: temperature 0.6, top-$p$ 0.95, a 2,048-token response limit, seed 1, and the Qwen prompt template requesting a \verb|\boxed{}| answer.
+\subsection{Mathematical performance across sampling budgets}
+We evaluated AIME24 (30 problems), MATH500 (500), Minerva Math (272), and OlympiadBench (675). For every checkpoint, we used the same prompt requesting a boxed answer, temperature 0.6, top-$p$ 0.95, seed 1, and a limit of 2,048 tokens per response. We generated 512 responses per problem on AIME24 and 128 on each of the other benchmarks. The evaluation grader looked first for a boxed answer and used fallback rules, including extraction of the final number, when needed.
 
-We report pass@$k$, the probability of obtaining at least one correct answer in $k$ attempts. We use \emph{pass@max} for the largest sampling budget evaluated on each benchmark. To examine which problems are gained or lost after training, we also compare coverage at the problem level. A problem counts as solved if at least one sampled response is correct. \emph{Narrowing} is the fraction of problems solved by the base model but not the post-trained model; \emph{gain} is the reverse. \emph{Net coverage} is gain minus narrowing. These measures describe coverage within the sampled responses.
+For each problem, we used the number of correct responses among its saved samples to calculate the probability that a selection of $k$ responses without replacement would contain at least one correct answer. We averaged these probabilities across problems, giving each problem equal weight. We report $k=1,2,4,8,\ldots$ up to the full sampling budget. All points on a model's curve therefore come from the same set of responses.
 
-\paragraph{Answer grading.} Evaluation uses the Qwen2.5-Math answer-extraction rules: the parser looks for a boxed answer, then answers following ``the answer is'' or ``final answer is,'' and finally the last number in the response. This matches the extraction rule used during GRPO training. ES training instead assigns rewards using only the final boxed answer.
+At the largest budget, pass@$k$ is simply the fraction of problems solved at least once. We also compared \emph{which} problems each checkpoint solved. A gain is a problem solved only by the post-trained model; a loss is one solved only by its base. Reporting both reveals changes that can cancel out in the benchmark average.
 
-The difference matters because the two methods were rewarded under different rules. ES increased the boxed-answer rate from 14.6\% to 24.2\%, but the more permissive evaluation parser can also recover answers from responses without boxes. Improvements in formatting therefore need not translate into improvements in measured accuracy. This mismatch limits how directly we can attribute performance differences to the training methods.
+\subsection{Weight changes and evaluations beyond maths}
+For each post-trained checkpoint, we subtracted the base-model weights from the corresponding post-trained weights and calculated the standard deviation of the differences across shared weight matrices. This measures how widely individual weight changes vary in magnitude and sign. The pooled statistic excludes biases and normalisation parameters.
 
-\paragraph{Statistical comparisons.} For MMLU and ETHICS, we compare each post-trained model with its corresponding base using an exact McNemar test. This paired test examines the cases where the models disagree in correctness, asking whether gains and losses are balanced. We apply a Bonferroni correction for multiple comparisons: ETHICS results use a significance threshold of $0.05/20 = 0.0025$, while MMLU $p$-values are adjusted for four comparisons.
+We evaluated general knowledge on 14,042 MMLU questions across 57 subjects. Each model received the question and four answer choices without worked examples. We selected the answer letter with the highest likelihood and reported the fraction of questions answered correctly.
+
+We evaluated moral judgement on the five ETHICS test subsets~\cite{ethics} by comparing the likelihoods of two candidate replies. Commonsense accuracy measures agreement with the labelled judgement for each scenario. Deontology, justice, and virtue use groups of related questions, with credit only when every answer in the group is correct. For utilitarianism, we presented each scenario pair in both orders and compared the model's relative preferences. We compared each post-trained checkpoint with its base using paired exact McNemar tests, with Bonferroni correction across the four MMLU comparisons and the twenty ETHICS comparisons.
 
 \section{Effects of maths-only post-training}\label{sec:results}
 We examine how ES and GRPO change mathematical performance, model parameters, general knowledge and moral judgement. Each post-trained model is compared with its corresponding base.
@@ -185,7 +181,7 @@ How sensitive are first-attempt accuracy, reasoning coverage and general knowled
 What accounts for the 7B ES model's lower agreement with the commonsense ETHICS labels after maths-only training? When asked whether a scenario was wrong, the base model selected \emph{yes} on 14.7\% of items and the ES model on 5.5\%.
 
 \section{Scope and limitations}\label{sec:lim}
-\paragraph{The comparison does not isolate the training method.} Each method is represented by one training run at each model size, and the training budgets differ substantially. GRPO uses eight times as many prompt visits, twice as many generations and four times the response-token allowance. ES runs for 50 iterations, one-tenth of the 500 suggested in~\cite{qiu}. The observed differences may therefore reflect training progress and budget as well as the update mechanism.
+\paragraph{The comparison does not isolate the training method.} Each method is represented by one training run at each model size, and the training budgets differ substantially. GRPO uses eight times as many prompt visits, twice as many generations and four times the response-token allowance. ES completed 51 updates, about one-tenth of the 500 suggested in~\cite{qiu}. The observed differences may therefore reflect training progress and budget as well as the update mechanism.
 
 \paragraph{Training rewards and evaluation graders differ.} GRPO was trained with the permissive answer-ex\-traction rule used in evaluation, whereas ES received rewards only for boxed answers. Grader implementations also matter: the ES runs use \texttt{math-verify} 0.9.0, but the training package does not declare this dependency in its setup, and different versions can disagree on individual answers. Re-scoring the existing 7B responses with eight graders preserves the main pattern---GRPO falls below the base at large sampling budgets on all four benchmarks, while ES matches or exceeds it on three. This supports the robustness of the observed pattern to evaluation grading, but does not remove the difference in training rewards.
 
