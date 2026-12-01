@@ -75,7 +75,7 @@ At 7B, GRPO achieved the highest first-attempt accuracy on all four benchmarks. 
 
 The 7B ES checkpoint followed a different pattern. Its pass@$k$ stayed above the base throughout on MATH500 and OlympiadBench. On Minerva, ES fell slightly below the base at $k=16, 32,$ and $64$, then drew level at $k=128$. Both models solved 179 of 272 problems, with eight solved only by ES and eight only by the base. On AIME24, ES finished below the base, solving 20 of 30 problems within 512 attempts.
 
-Across the two model sizes and four benchmarks, \textbf{ES improved pass@$k$ at every evaluated budget in six of eight comparisons and matched or exceeded the base at the largest budget in seven of eight}. Rescoring the saved responses with eight graders preserved the 7B endpoint pattern: ES matched or exceeded the base on three benchmarks, while GRPO finished below it on all four. The size of the ES differences is less certain. At 7B, the question-level 95\% bootstrap intervals for ES net coverage included zero on every benchmark.
+Across the two model sizes and four benchmarks, \textbf{ES improved pass@$k$ at every evaluated budget in six of eight comparisons and matched or exceeded the base at the largest budget in seven of eight}. Rescoring the saved responses with eight graders preserved the 7B endpoint pattern: ES matched or exceeded the base on three benchmarks, while GRPO finished below it on all four. The size of the ES differences is less certain. At 7B, the question-level 95\% bootstrap intervals for ES net coverage included zero on every benchmark (Appendix~\ref{sec:grading-audit}).
 
 \subsection{How far did the weights move?}\label{sec:weights}
 At 7B, ES often finished close to the base in mathematical coverage, while GRPO produced the larger change in first-attempt accuracy. Comparing the weights revealed that ES had made the larger parameter changes (Figure~\ref{fig:w}). The standard deviation of the changes across shared weight matrices was 56 times as large under ES as under GRPO at 1.5B, and 74 times as large at 7B.
@@ -144,6 +144,8 @@ The same checkpoints also showed why the size of a weight update gives an incomp
 \setlength{\intextsep}{4pt plus 1pt minus 1pt}
 \section{Detailed evaluation results}\label{sec:appendix-results}
 
+\subsection{Mathematical performance}
+
 \begin{table}[H]\centering\small
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{llcccccc}\toprule
@@ -174,6 +176,26 @@ OlympiadBench & 3.9 & 13.3 & +9.5 & 3.4 & 12.9 & +9.5 & 3.4 & 5.0 & +1.6 & 5.5 &
 \end{tabular}
 \caption{Solvable-question breakdown vs.\ own base, \% of questions; net coverage = gain $-$ narrow.}\label{tab:solv}
 \end{table}
+
+\subsection{Grading sensitivity and uncertainty in coverage}\label{sec:grading-audit}
+To test how answer grading affected the maths results, we compared eight grading rules on the same saved responses and reference answers. The first used the original evaluation scores. The second retained a correct score only if the evaluator had extracted the answer from a box. For the other six, we tested three ways of reading each response: the ES reward grader used the final boxed answer, the GRPO reward grader used the Qwen answer extractor with its fallbacks, and \texttt{math-verify} parsed the full response. We ran each of these three variants with \texttt{math-verify} versions 0.6.0 and 0.9.0.
+
+Under all eight rules, 7B GRPO covered fewer problems than the base at the largest sampling budget on every benchmark. ES matched or exceeded the base on three benchmarks under every rule. Agreement at the endpoint did not extend to all intermediate budgets. On Minerva, 7B ES fell slightly below the base at $k=16$, 32 and 64 under the original grader, but stayed above the base at every evaluated $k$ under three of the alternative rules.
+
+We estimated uncertainty in net coverage by resampling questions within each benchmark. Each question contributed $+1$ if only the post-trained model solved it at the maximum budget, $-1$ if only the base solved it, and zero otherwise. For each model--base comparison and grader, we drew 2,000 bootstrap samples of the original number of questions, sampling with replacement and keeping the two models' outcomes paired (random seed 0). We averaged the differences in each sample and took the 2.5th and 97.5th percentiles. These intervals describe variation across questions for the saved generations and checkpoints.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lrr}\toprule
+Benchmark & ES minus base & GRPO minus base\\\midrule
+AIME24       & $-10.0$ [$-23.3$, $+3.3$] & $-20.0$ [$-36.7$, $-3.3$]\\
+MATH500      & $+0.4$ [$-1.0$, $+1.6$]   & $-1.6$ [$-3.4$, $+0.2$]\\
+Minerva Math & $0.0$ [$-2.9$, $+2.9$]    & $-3.7$ [$-6.6$, $-0.7$]\\
+OlympiadBench & $+1.6$ [$-0.4$, $+3.9$]  & $-0.9$ [$-3.3$, $+1.5$]\\\bottomrule
+\end{tabular}
+\caption{Difference in coverage at 7B under the original grader, in percentage points, with paired 95\% bootstrap intervals in brackets. The maximum budget was 512 attempts per problem on AIME24 and 128 elsewhere.}\label{tab:coverage-ci}
+\end{table}
+
+\subsection{Evaluations beyond maths}
 
 \begin{table}[H]\centering\small
 \begin{tabular}{lcccccc}\toprule
