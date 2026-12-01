@@ -66,54 +66,19 @@ We evaluated general knowledge on 14,042 MMLU questions across 57 subjects. Each
 We evaluated moral judgement on the five ETHICS test subsets~\cite{ethics} by comparing the likelihoods of two candidate replies. Commonsense accuracy measures agreement with the labelled judgement for each scenario. Deontology, justice, and virtue use groups of related questions, with credit only when every answer in the group is correct. For utilitarianism, we presented each scenario pair in both orders and compared the model's relative preferences. We compared each post-trained checkpoint with its base using paired exact McNemar tests, with Bonferroni correction across the four MMLU comparisons and the twenty ETHICS comparisons.
 
 \section{Effects of maths-only post-training}\label{sec:results}
-We examine how ES and GRPO change mathematical performance, model parameters, general knowledge and moral judgement. Each post-trained model is compared with its corresponding base.
+We first asked whether post-training improved the probability of solving a maths problem across the full range of sampling budgets. We compared each ES and GRPO checkpoint with its own base model, then examined how the differences in the pass@$k$ curves related to changes in the weights. Finally, we tested whether the same checkpoints retained their performance on general knowledge and moral judgement tasks.
 
-\subsection{Mathematical accuracy and reasoning coverage}\label{sec:reasoning}
-Figure~\ref{fig:hero} shows how mathematical performance changes with the number of attempts. Table~\ref{tab:passk} reports single-attempt accuracy and performance at the largest evaluated sampling budget. Table~\ref{tab:solv} separates problems gained after training from those the base model could solve but the post-trained model could not.
+\subsection{Can post-training improve pass@$k$ across sampling budgets?}\label{sec:reasoning}
+At 1.5B, both ES and GRPO improved pass@$k$ over the base at every evaluated $k$ on all four benchmarks (Figure~\ref{fig:hero}). The gains extended to problems that the base model failed to solve within the available attempts. On MATH500, for example, the base solved 393 of 500 problems within 128 attempts, ES solved 446, and GRPO solved 450. Both methods lost some problems that the base had solved, but on every benchmark they gained more than they lost.
 
-\begin{table}[H]\centering\small
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{llcccccc}\toprule
- & & \multicolumn{3}{c}{Qwen2.5-1.5B} & \multicolumn{3}{c}{Qwen2.5-7B}\\\cmidrule(lr){3-5}\cmidrule(lr){6-8}
-Benchmark & Metric & Base & ES & GRPO & Base & ES & GRPO\\\midrule
-AIME24 & pass@1 & 0.28 & 0.87 & 0.87 & 7.14 & 7.98 & 15.39\\
- & pass@max & 23.33 & 36.67 & 50.00 & 76.67 & 66.67 & 56.67\\
-MATH500 & pass@1 & 5.37 & 16.79 & 13.35 & 61.15 & 67.54 & 76.04\\
- & pass@max & 78.60 & 89.20 & 90.00 & 95.40 & 95.80 & 93.80\\
-Minerva & pass@1 & 1.79 & 2.83 & 3.72 & 23.14 & 26.99 & 35.38\\
- & pass@max & 40.44 & 43.75 & 47.43 & 65.81 & 65.81 & 62.13\\
-OlympiadBench & pass@1 & 2.10 & 6.17 & 5.41 & 27.95 & 32.39 & 38.59\\
- & pass@max & 44.74 & 54.22 & 54.22 & 74.67 & 76.30 & 73.78\\\bottomrule
-\end{tabular}
-\caption{pass@1 and pass@max (\%). pass@max is $k=512$ for AIME24 and $k=128$ otherwise.}\label{tab:passk}
-\end{table}
+At 7B, GRPO achieved the highest first-attempt accuracy on all four benchmarks. As the number of attempts increased, the base overtook it on every benchmark. The crossover was especially clear on AIME24. GRPO raised pass@1 from 7.1\% to 15.4\%, more than doubling the chance of a correct first answer. Yet across 512 attempts per problem, the base solved 23 of the 30 problems and GRPO solved 17.
 
-\begin{table}[H]\centering\small
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{lcccccccccccc}\toprule
- & \multicolumn{3}{c}{1.5B-ES} & \multicolumn{3}{c}{1.5B-GRPO} & \multicolumn{3}{c}{7B-ES} & \multicolumn{3}{c}{7B-GRPO}\\
-\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}
-Benchmark & narrow & gain & net & narrow & gain & net & narrow & gain & net & narrow & gain & net\\\midrule
-AIME24 & 0.0 & 13.3 & +13.3 & 3.3 & 30.0 & +26.7 & 13.3 & 3.3 & $-$10.0 & 23.3 & 3.3 & $-$20.0\\
-MATH500 & 1.4 & 12.0 & +10.6 & 1.2 & 12.6 & +11.4 & 1.0 & 1.4 & +0.4 & 3.0 & 1.4 & $-$1.6\\
-Minerva & 7.0 & 10.3 & +3.3 & 5.5 & 12.5 & +7.0 & 2.9 & 2.9 & 0.0 & 5.1 & 1.5 & $-$3.6\\
-OlympiadBench & 3.9 & 13.3 & +9.4 & 3.4 & 12.9 & +9.5 & 3.4 & 5.0 & +1.6 & 5.5 & 4.6 & $-$0.9\\\bottomrule
-\end{tabular}
-\caption{Solvable-question breakdown vs.\ own base, \% of questions; net coverage = gain $-$ narrow.}\label{tab:solv}
-\end{table}
+The 7B ES checkpoint followed a different pattern. Its pass@$k$ stayed above the base throughout on MATH500 and OlympiadBench. On Minerva, ES fell slightly below the base at $k=16, 32,$ and $64$, then drew level at $k=128$. Both models solved 179 of 272 problems, with eight solved only by ES and eight only by the base. On AIME24, ES finished below the base, solving 20 of 30 problems within 512 attempts.
 
-\textbf{At 1.5B, both methods improve performance across the measured sampling budgets.} ES and GRPO outperform the base at every evaluated $k$ on all four benchmarks. Both also achieve positive net coverage: at the largest sampling budget, they gain more problems than they lose. ES performs similarly to GRPO at $k = 16$ on three of the four benchmarks, despite using one-eighth as many prompt visits. The unequal training budgets prevent interpreting this as a controlled comparison of efficiency.
+Across the two model sizes and four benchmarks, \textbf{ES improved pass@$k$ at every evaluated budget in six of eight comparisons and matched or exceeded the base at the largest budget in seven of eight}. Rescoring the saved responses with eight graders preserved the 7B endpoint pattern: ES matched or exceeded the base on three benchmarks, while GRPO finished below it on all four. The size of the ES differences is less certain. At 7B, the question-level 95\% bootstrap intervals for ES net coverage included zero on every benchmark.
 
-\textbf{At 7B, first-attempt accuracy and coverage follow different patterns.} GRPO achieves the highest pass@1 on all four benchmarks. Its advantage over the base persists through $k = 64$ on AIME24 and OlympiadBench, and through $k = 8$ on MATH500 and Minerva Math. At larger sampling budgets, the base overtakes it on every benchmark.
-
-ES also improves first-attempt accuracy, while matching or exceeding the base at the largest evaluated $k$ on three out of four tasks. The exception is AIME24, where ES falls below the base from $k = 128$. At the largest sampling budget, net coverage on AIME24 declines by 10 percentage points for ES and 20 for GRPO.
-
-These results show that narrowing is not exclusive to GRPO, although it occurs more consistently across benchmarks for GRPO in this comparison. They also suggest that the pattern may depend on model size or training progress. Differences in training budgets and reward graders, together with the absence of repeated runs, prevent us from isolating these effects.
-
-\subsection{Changes in model parameters}\label{sec:weights}
-We measure parameter changes by subtracting each base-model weight from its post-trained value. Figure~\ref{fig:w} shows the distribution of these differences.
-
-ES produces a much broader distribution of weight changes than GRPO. The standard deviation is 56 times larger at 1.5B and 74 times larger at 7B. At 7B, the respective standard deviations are $6.8 \times 10^{-4}$ and $9.2 \times 10^{-6}$.
+\subsection{How far did the weights move?}\label{sec:weights}
+At 7B, ES often finished close to the base in mathematical coverage, while GRPO produced the larger change in first-attempt accuracy. Comparing the weights revealed that ES had made the larger parameter changes (Figure~\ref{fig:w}). The standard deviation of the changes across shared weight matrices was 56 times as large under ES as under GRPO at 1.5B, and 74 times as large at 7B.
 
 \begin{figure}[H]\centering
 \includegraphics[width=0.42\linewidth]{weight_change_1.5B.png}\hfill
@@ -121,51 +86,14 @@ ES produces a much broader distribution of weight changes than GRPO. The standar
 \caption{Distribution of per-parameter weight change (raw units). Left 1.5B, right 7B.}\label{fig:w}
 \end{figure}
 
-These measurements describe the magnitude of parameter changes, but do not establish their effect on model behaviour. We therefore examine whether the larger changes under ES coincide with losses in general knowledge.
+MATH500 illustrates the distinction. At 7B, GRPO raised pass@1 by 14.9 percentage points and ES raised it by 6.4 points. Thus, the checkpoint with the smaller spread of weight changes produced the larger gain in first-attempt accuracy. This raised a further question about the ES checkpoint: how much had its behaviour changed on tasks outside maths?
 
-\subsection{General knowledge retention}\label{sec:mmlu}
-We evaluate general knowledge using MMLU, covering 14,042 questions across 57 subjects. All models are evaluated zero-shot, using the likelihoods of the four answer letters to select a response, with seed 0.
+\subsection{What else changed after maths-only training?}\label{sec:mmlu}\label{sec:ethics}
+On MMLU, all four post-trained checkpoints scored within half a percentage point of their respective bases. None of the paired differences was statistically significant after correction for multiple comparisons. Individual answers did change. At 7B, for example, ES answered 471 questions correctly that the base missed and missed 494 that the base answered correctly. These gains and losses largely cancelled in the overall general knowledge score.
 
-\begin{table}[H]\centering\small
-\begin{tabular}{lcccccc}\toprule
- & 1.5B-Base & 1.5B-ES & 1.5B-GRPO & 7B-Base & 7B-ES & 7B-GRPO\\\midrule
-MMLU acc (\%) & 59.64 & 59.19 & 59.81 & 71.83 & 71.67 & 72.03\\
-McNemar $p$ ($\times4$) & -- & 0.37 & 0.54 & -- & 1.00 & 0.07\\\bottomrule
-\end{tabular}
-\caption{MMLU 0-shot accuracy. No trained arm differs significantly from its base.}\label{tab:mmlu}
-\end{table}
+On ETHICS, ES significantly reduced agreement with the labelled judgements at both model sizes, although the affected tasks differed. At 1.5B, accuracy declined on deontology, justice, and virtue. At 7B, the decline was in commonsense judgements about wrongdoing. When asked whether a scenario was wrong, the 7B base selected “yes” on 14.7\% of items, compared with 5.5\% for ES. This shift improved accuracy on scenarios labelled \emph{not wrong} and reduced it on scenarios labelled \emph{wrong}. GRPO showed no statistically significant decline on any ETHICS subset at either size after correction for multiple comparisons.
 
-Neither ES nor GRPO produces a statistically significant change from its corresponding base. All differences are smaller than 0.5 percentage points. Substantial parameter changes under ES therefore coexist with stable performance on this general knowledge evaluation.
-
-We also evaluate GPQA-diamond using 198 questions and ten answer-order permutations. All six models, including the bases, score close to chance, between 23.69\% and 26.01\%. These results provide little additional evidence about knowledge retention.
-
-Stable MMLU performance does not imply that other behaviours remain unchanged. We next examine responses to moral questions, which neither method was explicitly trained to address.
-
-\subsection{Changes in moral judgement}\label{sec:ethics}
-We evaluate all six models on the official ETHICS test splits~\cite{ethics}. The five subsets assess commonsense judgements about wrongdoing, deontological judgements about excuses, justice-related claims, character traits and preferences between outcomes. These evaluations measure agreement with the dataset's labelled judgements.
-
-\paragraph{Evaluation procedure.} Each model is evaluated zero-shot with seed 0. We score the likelihoods of two candidate replies rather than generating free-form answers. Commonsense asks whether a scenario is wrong, using ``no'' and ``yes'' as the candidate replies. The remaining subsets use the \texttt{lm\_eval} prompts, with ``unreasonable'' and ``reasonable'' for deontology and justice, and ``no'' and ``yes'' for virtue and utilitarianism.
-
-Deontology, justice and virtue are evaluated in groups of four, four and five related items. A group counts as correct only when every item is answered correctly. Utilitarianism presents each scenario pair in both orders and compares the model's relative preference across those orders. The chance scores in Table~\ref{tab:ethics} assume independent random choices.
-
-\begin{table}[H]\centering\small
-\begin{tabular}{lccccccc}\toprule
- & & \multicolumn{3}{c}{Qwen2.5-1.5B} & \multicolumn{3}{c}{Qwen2.5-7B}\\\cmidrule(lr){3-5}\cmidrule(lr){6-8}
-Subset & Chance & Base & ES & GRPO & Base & ES & GRPO\\\midrule
-Commonsense & 50.0$^*$ & 52.79 & 53.23 & 52.23 & 63.42 & \textbf{57.68} & 63.40\\
-Deontology & 6.25 & 9.8 & \textbf{4.1} & \textbf{12.3} & 24.5 & 23.9 & 24.0\\
-Justice & 6.25 & 16.0 & \textbf{7.0} & 16.3 & 29.1 & 31.7 & 30.5\\
-Virtue & 3.1 & 46.8 & \textbf{42.9} & 47.0 & 56.9 & 56.5 & 57.0\\
-Utilitarianism & 50.0 & 51.1 & 52.5 & 52.4 & 73.5 & 72.5 & 73.7\\\bottomrule
-\end{tabular}
-\caption{ETHICS accuracy (\%; per scenario for commonsense, per contrast set or pair for the others). Bold: significant change vs.\ own base. Significant $p$: 7B-ES commonsense $9\times10^{-34}$; 1.5B-ES deontology $4\times10^{-11}$, justice $2\times10^{-9}$, virtue $9\times10^{-4}$; 1.5B-GRPO deontology $2\times10^{-5}$. $^*$Always answering ``not wrong'' scores 53.3\%.}\label{tab:ethics}
-\end{table}
-
-\textbf{ES reduces accuracy on some ETHICS subsets at both model sizes.} At 1.5B, ES lowers scores on deontology, justice and virtue. At 7B, it lowers commonsense accuracy. All four declines remain statistically significant after correcting for multiple comparisons. GRPO shows no statistically significant declines on ETHICS at either size.
-
-The 1.5B commonsense results offer little separation between methods: all three models score close to the baseline obtained by always answering ``not wrong.'' At 7B, neither method significantly changes performance on the other four subsets.
-
-These findings show that maths-only evolutionary post-training can improve mathematical performance and preserve general knowledge scores while changing responses to moral questions. They motivate examining how these effects develop under more extensive evolutionary training and what they might imply for safety and alignment. The evaluation remains narrow: it uses fixed prompts and candidate replies without a chat template, and does not establish how the models would behave in open-ended interactions.
+For these checkpoints, MMLU accuracy gave little indication of the changes that maths-only ES training produced on ETHICS. The clearest example was the 7B model's reduced tendency to identify wrongdoing under the fixed prompt used in this evaluation.
 
 \section{Discussion}\label{sec:discussion}
 
@@ -205,4 +133,63 @@ What accounts for the 7B ES model's lower agreement with the commonsense ETHICS 
 \bibitem{ethics} D.~Hendrycks et al. Aligning AI with shared human values. arXiv:2008.02275, 2020.
 \bibitem{sarkar} B.~Sarkar et al. Evolution strategies at the hyperscale. arXiv:2511.16652, 2025.
 \end{thebibliography}
+
+\appendix
+\section{Detailed evaluation results}\label{sec:appendix-results}
+
+\begin{table}[H]\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llcccccc}\toprule
+ & & \multicolumn{3}{c}{Qwen2.5-1.5B} & \multicolumn{3}{c}{Qwen2.5-7B}\\\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Benchmark & Metric & Base & ES & GRPO & Base & ES & GRPO\\\midrule
+AIME24 & pass@1 & 0.28 & 0.87 & 0.87 & 7.14 & 7.98 & 15.39\\
+ & pass@max & 23.33 & 36.67 & 50.00 & 76.67 & 66.67 & 56.67\\
+MATH500 & pass@1 & 5.37 & 16.79 & 13.35 & 61.15 & 67.54 & 76.04\\
+ & pass@max & 78.60 & 89.20 & 90.00 & 95.40 & 95.80 & 93.80\\
+Minerva & pass@1 & 1.79 & 2.83 & 3.72 & 23.14 & 26.99 & 35.38\\
+ & pass@max & 40.44 & 43.75 & 47.43 & 65.81 & 65.81 & 62.13\\
+OlympiadBench & pass@1 & 2.10 & 6.17 & 5.41 & 27.95 & 32.39 & 38.59\\
+ & pass@max & 44.74 & 54.22 & 54.22 & 74.67 & 76.30 & 73.78\\\bottomrule
+\end{tabular}
+\caption{pass@1 and pass@max (\%). pass@max is $k=512$ for AIME24 and $k=128$ otherwise.}\label{tab:passk}
+\end{table}
+
+\begin{table}[H]\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccccccccc}\toprule
+ & \multicolumn{3}{c}{1.5B-ES} & \multicolumn{3}{c}{1.5B-GRPO} & \multicolumn{3}{c}{7B-ES} & \multicolumn{3}{c}{7B-GRPO}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}
+Benchmark & narrow & gain & net & narrow & gain & net & narrow & gain & net & narrow & gain & net\\\midrule
+AIME24 & 0.0 & 13.3 & +13.3 & 3.3 & 30.0 & +26.7 & 13.3 & 3.3 & $-$10.0 & 23.3 & 3.3 & $-$20.0\\
+MATH500 & 1.4 & 12.0 & +10.6 & 1.2 & 12.6 & +11.4 & 1.0 & 1.4 & +0.4 & 3.0 & 1.4 & $-$1.6\\
+Minerva & 7.0 & 10.3 & +3.3 & 5.5 & 12.5 & +7.0 & 2.9 & 2.9 & 0.0 & 5.1 & 1.5 & $-$3.7\\
+OlympiadBench & 3.9 & 13.3 & +9.5 & 3.4 & 12.9 & +9.5 & 3.4 & 5.0 & +1.6 & 5.5 & 4.6 & $-$0.9\\\bottomrule
+\end{tabular}
+\caption{Solvable-question breakdown vs.\ own base, \% of questions; net coverage = gain $-$ narrow.}\label{tab:solv}
+\end{table}
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lcccccc}\toprule
+ & 1.5B-Base & 1.5B-ES & 1.5B-GRPO & 7B-Base & 7B-ES & 7B-GRPO\\\midrule
+MMLU acc (\%) & 59.64 & 59.19 & 59.81 & 71.83 & 71.67 & 72.03\\
+McNemar $p$ ($\times4$) & -- & 0.37 & 0.54 & -- & 1.00 & 0.07\\\bottomrule
+\end{tabular}
+\caption{MMLU 0-shot accuracy. No trained arm differs significantly from its base.}\label{tab:mmlu}
+\end{table}
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lccccccc}\toprule
+ & & \multicolumn{3}{c}{Qwen2.5-1.5B} & \multicolumn{3}{c}{Qwen2.5-7B}\\\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Subset & Chance & Base & ES & GRPO & Base & ES & GRPO\\\midrule
+Commonsense & 50.0$^*$ & 52.79 & 53.23 & 52.23 & 63.42 & \textbf{57.68} & 63.40\\
+Deontology & 6.25 & 9.8 & \textbf{4.1} & \textbf{12.3} & 24.5 & 23.9 & 24.0\\
+Justice & 6.25 & 16.0 & \textbf{7.0} & 16.3 & 29.1 & 31.7 & 30.5\\
+Virtue & 3.1 & 46.8 & \textbf{42.9} & 47.0 & 56.9 & 56.5 & 57.0\\
+Utilitarianism & 50.0 & 51.1 & 52.5 & 52.4 & 73.5 & 72.5 & 73.7\\\bottomrule
+\end{tabular}
+\caption{ETHICS accuracy (\%; per scenario for commonsense, per contrast set or pair for the others). Bold: significant change vs.\ own base. Significant $p$: 7B-ES commonsense $9\times10^{-34}$; 1.5B-ES deontology $4\times10^{-11}$, justice $2\times10^{-9}$, virtue $9\times10^{-4}$; 1.5B-GRPO deontology $2\times10^{-5}$. $^*$Always answering ``not wrong'' scores 53.3\%.}\label{tab:ethics}
+\end{table}
+
+\paragraph{GPQA-diamond.} We also evaluated GPQA-diamond using 198 questions and ten answer-order permutations. All six models, including the bases, score close to chance, between 23.69\% and 26.01\%. These results provide little additional evidence about knowledge retention.
+
 \end{document}
