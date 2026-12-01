@@ -97,16 +97,22 @@ For these checkpoints, MMLU accuracy gave little indication of the changes that 
 
 \section{Discussion}\label{sec:discussion}
 
-\subsection{Narrowing and model size}
-Why does GRPO improve pass@$k$ over the base at every evaluated sampling budget at 1.5B, while at 7B the base overtakes GRPO on all four benchmarks as the number of attempts grows?
+\subsection{When does post-training narrow reasoning coverage?}
+The 1.5B results give a direct answer to our opening question. Under the training and evaluation conditions studied here, both ES and GRPO improved pass@$k$ at every evaluated sampling budget on all four benchmarks. The crossover reported for larger GRPO checkpoints~\cite{yue} therefore has an important qualification. A model can become more likely to solve a problem on its first attempt and also solve a wider set of problems across repeated attempts. At 7B, however, GRPO produced a crossover on every benchmark, and ES produced one on AIME24. In these runs, the outcome depended on the checkpoint and the benchmark as well as the training method.
 
-What does it mean to preserve coverage when the set of problems solved changes? On Minerva Math, the 7B base and ES checkpoints each solved 179 of 272 problems within 128 attempts, with eight problems solved only by the base and eight only by ES.
+One possible explanation for the difference between model sizes is how much room each base model had to improve. On MATH500, the 1.5B base solved 393 of 500 problems within 128 attempts, leaving 107 on which post-training could extend coverage. The 7B base already solved 477, leaving only 23. A stronger model can therefore make substantial gains in first-attempt accuracy by solving familiar problems more reliably, even when few additional problems enter its measured coverage. This helps explain why the two metrics can diverge. Whether size itself caused the crossover remains open. We examined one checkpoint per method at each size, and the ES and GRPO recipes differed in training budget and reward grading.
 
-\subsection{Weight movement and sensitivity across capabilities}
-How sensitive are first-attempt accuracy, reasoning coverage and general knowledge to the direction in which post-training moves the weights? At 7B, the standard deviation of parameter changes was 74 times larger under ES than under GRPO, yet GRPO produced the larger pass@1 gain on every maths benchmark.
+Coverage also depends on which problems enter or leave the solved set. On Minerva, the 7B ES and base checkpoints reached the same pass@128, yet each solved eight problems the other missed. Equal coverage can therefore conceal a change in \emph{which} problems a model solves. Because the comparison uses a finite set of sampled answers, a problem counted as lost may still have a correct response that has become less likely to appear.
 
-\subsection{Responses to moral questions}
-What accounts for the 7B ES model's lower agreement with the commonsense ETHICS labels after maths-only training? When asked whether a scenario was wrong, the base model selected \emph{yes} on 14.7\% of items and the ES model on 5.5\%.
+\subsection{How does weight movement relate to performance?}
+At 7B, ES produced much larger changes to the weights, yet GRPO produced the larger first-attempt gain on every maths benchmark. One possible explanation is that performance is more sensitive to movement in some directions in weight space than in others. Perturbation experiments on language models have found regions around a checkpoint in which benchmark performance changes little, with the extent of those regions varying by task and direction~\cite{chen}.
+
+Our measurements compare the base and post-trained endpoints. They leave open how performance changed along either update and whether the checkpoints occupy the same basin. A direct test would take steps of equal length from the base model towards each trained checkpoint, measuring pass@1 and high-budget coverage at each step. This would show whether the GRPO direction changes first-attempt accuracy more rapidly at a comparable distance from the base, and whether coverage responds differently along the ES direction.
+
+\subsection{What do the ETHICS results tell us?}
+The 7B ES checkpoint illustrates why the choice of benchmark matters when judging what a model has retained. Its aggregate MMLU accuracy stayed close to the base, while its answers to commonsense moral questions shifted towards judging fewer scenarios as wrong. That shift had a cost: the model more often missed wrongdoing in scenarios labelled wrong. At 1.5B, the significant declines appeared on deontology, justice, and virtue. Across the two sizes, maths-only evolutionary training changed agreement with labelled moral judgements, but the affected judgements differed.
+
+For safety evaluation, the practical implication is that stable general knowledge scores give little assurance about how a checkpoint will respond to moral questions. ETHICS measures a specific behaviour under fixed prompts and candidate replies. Testing the same scenarios with different wording and open-ended responses would help distinguish a shift in answer preference from a change that persists across contexts. How either effect develops with more extensive maths training remains an empirical question.
 
 \section{Scope and limitations}\label{sec:lim}
 \paragraph{The comparison does not isolate the training method.} Each method is represented by one training run at each model size, and the training budgets differ substantially. GRPO uses eight times as many prompt visits, twice as many generations and four times the response-token allowance. ES completed 51 updates, about one-tenth of the 500 suggested in~\cite{qiu}. The observed differences may therefore reflect training progress and budget as well as the update mechanism.
@@ -132,9 +138,11 @@ What accounts for the 7B ES model's lower agreement with the commonsense ETHICS 
 \bibitem{simplerl} W.~Zeng et al. SimpleRL-Zoo: Investigating and taming zero reinforcement learning for open base models in the wild. arXiv:2503.18892, 2025.
 \bibitem{ethics} D.~Hendrycks et al. Aligning AI with shared human values. arXiv:2008.02275, 2020.
 \bibitem{sarkar} B.~Sarkar et al. Evolution strategies at the hyperscale. arXiv:2511.16652, 2025.
+\bibitem{chen} H.~Chen et al. Unveiling the basin-like loss landscape in large language models. \href{https://arxiv.org/abs/2505.17646}{arXiv:2505.17646}, 2025.
 \end{thebibliography}
 
 \appendix
+\setlength{\intextsep}{4pt plus 1pt minus 1pt}
 \section{Detailed evaluation results}\label{sec:appendix-results}
 
 \begin{table}[H]\centering\small
@@ -190,6 +198,6 @@ Utilitarianism & 50.0 & 51.1 & 52.5 & 52.4 & 73.5 & 72.5 & 73.7\\\bottomrule
 \caption{ETHICS accuracy (\%; per scenario for commonsense, per contrast set or pair for the others). Bold: significant change vs.\ own base. Significant $p$: 7B-ES commonsense $9\times10^{-34}$; 1.5B-ES deontology $4\times10^{-11}$, justice $2\times10^{-9}$, virtue $9\times10^{-4}$; 1.5B-GRPO deontology $2\times10^{-5}$. $^*$Always answering ``not wrong'' scores 53.3\%.}\label{tab:ethics}
 \end{table}
 
-\paragraph{GPQA-diamond.} We also evaluated GPQA-diamond using 198 questions and ten answer-order permutations. All six models, including the bases, score close to chance, between 23.69\% and 26.01\%. These results provide little additional evidence about knowledge retention.
+\noindent\textbf{GPQA-diamond.} We also evaluated GPQA-diamond using 198 questions and ten answer-order permutations. All six models, including the bases, score close to chance, between 23.69\% and 26.01\%. These results provide little additional evidence about knowledge retention.
 
 \end{document}
