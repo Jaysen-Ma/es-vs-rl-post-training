@@ -13,9 +13,9 @@ from matplotlib.ticker import MaxNLocator  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 BENCHES = [("aime24", "AIME24"), ("math500", "MATH500"),
            ("minerva_math", "Minerva Math"), ("olympiadbench", "OlympiadBench")]
-ARMS = [("base", "Base", "#404040", "o", "-"),
-        ("es", "ES", "#b84d20", "s", "--"),
-        ("rl", "GRPO", "#176293", "^", "-.")]
+ARMS = [("base", "Base", "#4d4d4d", "o"),
+        ("es", "ES", "#d62728", "s"),
+        ("rl", "GRPO", "#1f77b4", "^")]
 
 
 def main() -> None:
@@ -28,11 +28,11 @@ def main() -> None:
             path = ROOT / "results" / "passk" / scale / f"{bench}_summary.json"
             data = json.loads(path.read_text())
             ax = axes[row, col]
-            for key, label, colour, marker, style in ARMS:
+            for key, label, colour, marker in ARMS:
                 ks = data["ks_rl"] if key == "rl" else data["ks_base_es"]
                 scores = [value * 100 for value in data[f"pass_at_k_{key}"]]
-                ax.plot(ks, scores, color=colour, marker=marker, linestyle=style,
-                        markersize=2.7, linewidth=1.15, label=label)
+                ax.plot(ks, scores, color=colour, marker=marker, linestyle="-",
+                        markersize=1.7, markeredgewidth=0.42, linewidth=0.75, label=label)
             ax.set_xscale("log", base=2)
             # Retain every observation and label only a few sampling budgets.
             budgets = sorted(set(data["ks_base_es"]) | set(data["ks_rl"]))
