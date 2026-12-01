@@ -4,76 +4,137 @@
 \usepackage{booktabs}
 \usepackage{amsmath}
 \usepackage{float}
-\usepackage[hidelinks]{hyperref}
+\usepackage[hidelinks,pdfusetitle]{hyperref}
 \usepackage{caption}
+\captionsetup[figure]{font=small}
 \graphicspath{{figures/}}
 
-\title{What Post-Training Changes: Reasoning Gains and Safety Side Effects of ES vs RL}
-\author{Jaysen Ma}
+\title{Reasoning Coverage and Moral Judgement after Maths-Only Post-Training with ES and GRPO}
+\author{Chun Hin Ma}
 \date{}
 
 \begin{document}
 \maketitle
 
-\begin{center}
-\textbf{Draft --- work in progress}
-\end{center}
-
 \begin{abstract}
-Maths-only post-training with group relative policy optimisation (GRPO) can improve first-attempt accuracy while narrowing the range of problems a model solves under repeated sampling. We ask whether this narrowing also occurs with evolution strategies (ES), and how these two methods affect behaviour beyond maths. We compare Qwen2.5-1.5B and Qwen2.5-7B models post-trained on the same maths dataset, examining mathematical performance, weight movement, general knowledge and moral judgement. At 1.5B, both methods improve mathematical performance across the evaluated sampling budgets. At 7B, GRPO improves first-attempt accuracy but reduces coverage at larger sampling budgets, while ES preserves or improves coverage on three of four benchmarks. ES produces weight changes whose standard deviation is dozens of times larger than GRPO's. Yet neither method significantly changes MMLU accuracy, suggesting that substantial weight movement can coexist with preserved general knowledge performance. ES nevertheless significantly reduces accuracy on some ETHICS subsets at both model sizes, while GRPO shows no significant declines. These exploratory findings suggest that mathematical gains and preserved general knowledge can accompany changes in moral judgement. They motivate investigating how these effects develop as evolutionary training scales up, and what they may imply for safety and alignment. Single training runs and differences in training budgets and reward graders limit attribution of these effects to the methods themselves.
+Pass@$k$ measures the probability of solving a problem at least once in $k$ attempts. Previous work found that maths-only post-training with group relative policy optimisation (GRPO) could improve first-attempt accuracy while reducing the range of problems solved with many attempts. We asked whether post-training could improve pass@$k$ across the full range of sampling budgets. On four maths benchmarks, we compared Qwen2.5-1.5B and Qwen2.5-7B base models with checkpoints trained on the same maths problems using GRPO or evolution strategies (ES). At 1.5B, both methods outperformed the base at every evaluated $k$ on all four benchmarks. At 7B, GRPO achieved the highest first-attempt accuracy, yet the base solved more problems on every benchmark at the largest budget. Across both sizes, ES outperformed the base at every evaluated $k$ in six of eight model--benchmark pairs and matched or exceeded it at the largest $k$ in seven. Although the standard deviation of weight changes under ES was dozens of times as large as under GRPO, MMLU general knowledge accuracy remained within half a percentage point of the base for all four post-trained checkpoints. Maths-only ES training nevertheless significantly reduced agreement with labelled moral judgements on some ETHICS subsets at both model sizes.
 \end{abstract}
 
 \begin{figure}[h]\centering
 \includegraphics[width=\linewidth]{hero_passk.pdf}
-\caption{pass@$k$ (the chance that at least one of $k$ sampled answers is correct) of the base model, ES and GRPO (SimpleRL-Zoo) on AIME24, MATH500, Minerva Math and OlympiadBench. Top: Qwen2.5-1.5B, where ES and GRPO stay above base at every $k$ on all four benchmarks. Bottom: Qwen2.5-7B, where GRPO leads at small $k$ but the base finishes above it on all four benchmarks, while ES finishes at or above base on three of four.}\label{fig:hero}
+\caption{Maths pass@$k$ for the base, ES and GRPO checkpoints. At 1.5B (top), both methods outperform the base at every evaluated budget on all four benchmarks. At 7B (bottom), GRPO leads on the first attempt but finishes below the base on all four. ES matches or exceeds the base at the largest budget on three.}\label{fig:hero}
 \end{figure}
 
 \section{Introduction}
-Post-training with group relative policy optimisation (GRPO) can make language models more likely to answer maths questions correctly on their first attempt. Yet previous work has found that these gains can accompany a narrowing of the range of problems a model solves under repeated sampling: given enough attempts, the base model can outperform its post-trained counterpart~\cite{yue}. This raises a question about the method itself. Is narrowing specific to GRPO, or does it also occur with other approaches to post-training?
+A language model can become more likely to solve a maths problem on its first attempt and still solve fewer problems when given many attempts. Previous work observed this pattern after maths post-training with group relative policy optimisation (GRPO) in the Qwen2.5 family~\cite{yue}. The distinction is visible in the pass@$k$ curve. For each problem, pass@$k$ measures the probability that at least one of $k$ sampled answers is correct, and the benchmark score averages this probability across problems. At small $k$, the GRPO checkpoints outperformed their base models. As the sampling budget grew, the base models overtook them. \textbf{After maths-only post-training, can a model achieve higher pass@$k$ than its base model on maths benchmarks at every evaluated sampling budget?}
 
-Evolution strategies (ES) offer a different approach to RL post-training. ES evaluates random perturbations to model parameters and updates the weights towards perturbations that receive higher rewards, without backpropagation. Recent work has demonstrated ES for language-model post-training~\cite{qiu}, while EGGROLL uses low-rank perturbations to make evolutionary optimisation more efficient at large scale~\cite{sarkar}. Comparing ES with GRPO allows us to investigate whether their different update mechanisms produce different patterns of mathematical improvement and reasoning coverage.
+We turned to evolution strategies (ES) because they offer a different way to learn from the same maths problems. GRPO uses rewards assigned to sampled responses to update the model through a policy gradient. ES perturbs the model weights, evaluates the resulting models on a batch of problems, and gives more weight to perturbations that earn higher rewards. On Countdown, an arithmetic task, full-parameter ES improved accuracy over the original Qwen2.5 instruction-tuned models from 0.5B to 7B parameters~\cite{qiu}. A low-rank ES method called EGGROLL also outperformed GRPO on GSM8K with a 7B language model~\cite{sarkar}. We asked whether gains from ES on maths problems would persist as the number of attempts increased.
 
-The comparison also raises a broader question: how much does maths-only post-training change model behaviour beyond maths? Improvements on the training task provide only a partial account of what a model has learned or retained. General knowledge evaluations can reveal some effects, but stable scores need not imply stable responses to moral questions. Understanding these changes matters when considering the safety and alignment implications of scaling up post-training.
+Previous work reported that GRPO improved pass@1 but reduced coverage at large $k$ for Qwen2.5 models at 7B, 14B and 32B parameters~\cite{yue}. We chose 7B to revisit that finding at the smallest size the study examined. We chose 1.5B because the study did not report pass@$k$ results at that size, leaving open whether the same crossover would appear in a smaller model from the same family. At each size, we compared the base model, an ES checkpoint we trained, and a public GRPO checkpoint from SimpleRL-Zoo~\cite{simplerl}. Both post-training methods used the same set of maths problems, although their training budgets and reward graders differed. We evaluated all six checkpoints on four maths benchmarks under the same sampling and scoring conditions.
 
-We study Qwen2.5-1.5B and Qwen2.5-7B, comparing each base model with ES and GRPO checkpoints post-trained on the same maths dataset. We train the ES checkpoints using the method in~\cite{qiu} and use publicly available GRPO checkpoints from SimpleRL-Zoo~\cite{simplerl}. We examine mathematical performance across sampling budgets, the extent of parameter changes, general knowledge retention on MMLU, and moral judgement on ETHICS~\cite{ethics}.
+At 1.5B, both methods improved pass@$k$ at every evaluated budget on all four benchmarks. At 7B, GRPO produced the largest first-attempt gains but fell below the base at the largest budget on all four. ES improved on the base throughout the curve on two benchmarks, matched it at the largest budget on a third, and fell below it on the fourth. This raised a further question about what it means for a post-trained model to remain close to its base. At 7B, ES often retained similar coverage at large $k$, even though its per-parameter weight changes had a much larger standard deviation than GRPO's. We therefore examined whether performance also remained stable beyond maths. MMLU scores changed little, while ES significantly reduced agreement with labelled moral judgements on some ETHICS subsets at both model sizes~\cite{ethics}.
 
-The results differ across model sizes and evaluation domains. At 1.5B, both methods improve mathematical performance across the measured sampling budgets. At 7B, GRPO achieves stronger first-attempt performance but falls below the base model at larger sampling budgets on all four benchmarks; ES matches or exceeds the base on three. ES produces weight changes whose standard deviation is dozens of times larger than GRPO's, yet neither method significantly changes MMLU accuracy. ES nevertheless significantly reduces accuracy on some ETHICS subsets at both model sizes, whereas GRPO shows no significant declines.
+Section~\ref{sec:setup} describes the checkpoints, training conditions, and evaluations. Section~\ref{sec:results} presents the pass@$k$ curves, weight measurements, and results beyond maths. Section~\ref{sec:discussion} discusses how model size and training conditions may shape these findings, and Section~\ref{sec:conclusion} concludes.
 
-Section~\ref{sec:setup} describes the models, training procedures and evaluation methods. Section~\ref{sec:results} examines the results in four parts: mathematical accuracy and reasoning coverage (\S\ref{sec:reasoning}), changes in model parameters (\S\ref{sec:weights}), general knowledge retention (\S\ref{sec:mmlu}), and changes in moral judgement (\S\ref{sec:ethics}). Section~\ref{sec:lim} discusses the limits of the comparison, including differences in training budgets and reward graders. Section~\ref{sec:future} identifies questions for further study, particularly whether the observed effects persist across repeated runs, other model families and larger training budgets.
+\section{Study design and evaluation}\label{sec:setup}
+We compared each post-trained checkpoint with the base model from which it was trained. We first measured how maths performance changed as the number of attempts per problem increased. We then measured how far the weights had moved and evaluated the same checkpoints on general knowledge and moral judgement.
 
-\section{Models, training and evaluation}\label{sec:setup}
-\paragraph{Models and training data.} We study Qwen2.5-1.5B and Qwen2.5-7B. At each size, we compare the base model with an ES checkpoint trained for this study and a publicly available GRPO checkpoint from SimpleRL-Zoo~\cite{simplerl}. Both post-training methods use the same dataset of 8,523 level-3-to-5 MATH problems. We refer to the six models as 1.5B-Base, 1.5B-ES, 1.5B-GRPO, 7B-Base, 7B-ES and 7B-GRPO.
+\subsection{Checkpoints and training conditions}
+At each of two model sizes, Qwen2.5-1.5B and Qwen2.5-7B, we evaluated three checkpoints: the pretrained base model, an ES checkpoint trained for this study~\cite{qiu}, and a GRPO checkpoint released by SimpleRL-Zoo~\cite{simplerl}. Both post-training methods used the same 8,523 level-3 to level-5 MATH problems.
 
-\paragraph{ES training.} We follow the full-parameter ES method and implementation in~\cite{qiu}, using the same hyperparameters at both model sizes. Each run uses a population of 32 perturbations, batches of 256 prompts and 50 training iterations. The perturbation scale is $\sigma = 0.001$, the learning rate is $\alpha = \sigma/2 = 0.0005$, and responses are limited to 2,048 tokens.
+For ES, we evaluated 32 random perturbations of the model weights on the same batch of up to 256 problems. Each perturbed model generated one response per problem. We scored the final boxed answer, averaged the reward over the batch, and used the relative rewards of the 32 perturbations to update the weights. Both model sizes used a perturbation scale of 0.001, a learning rate of 0.0005, and a limit of 2,048 tokens per response. Each run completed 51 updates.
 
-\paragraph{GRPO checkpoints and training budgets.} The SimpleRL-Zoo checkpoints use the same problem set but a larger training budget. Compared with ES, GRPO makes eight times as many prompt visits, generates twice as many responses and allows four times as many tokens per response. The comparison therefore shares training data but does not match training compute.
+The published GRPO recipe used batches of 1,024 prompts, eight responses per prompt, and a limit of 8,192 tokens per response. Over approximately 100 updates, this amounts to roughly eight times as many prompt visits and twice as many generated responses as in our ES runs. The reward graders also differed. ES required a boxed answer, while the GRPO grader could extract an answer from unboxed text. The comparison therefore measures the effects of the two training recipes, with training data and evaluation conditions held in common.
 
-\begin{table}[H]\centering\small
-\begin{tabular}{lccccccc}\toprule
- & Prompts/step & Steps & Samples per prompt & Prompt visits & Epochs & Generations & Token cap\\\midrule
-ES & 256 & 50 & 32 (population) & 12,800 & 1.50 & 409,600 & 2,048\\
-GRPO & 1,024 & $\sim$100 & 8 (rollouts) & 102,400 & 12.01 & 819,200 & 8,192\\
-GRPO/ES & 4$\times$ & 2$\times$ & 0.25$\times$ & 8$\times$ & 8$\times$ & 2$\times$ & 4$\times$\\\bottomrule
-\end{tabular}
-\caption{Training budgets for ES and GRPO. Prompt visits count repeated presentations of training problems; generations count the responses produced across those visits.}
-\label{tab:budget}
-\end{table}
+\subsection{Mathematical performance across sampling budgets}
+We evaluated AIME24 (30 problems), MATH500 (500), Minerva Math (272), and OlympiadBench (675). For every checkpoint, we used the same prompt requesting a boxed answer, temperature 0.6, top-$p$ 0.95, seed 1, and a limit of 2,048 tokens per response. We generated 512 responses per problem on AIME24 and 128 on each of the other benchmarks. The evaluation grader looked first for a boxed answer and used fallback rules, including extraction of the final number, when needed.
 
-\paragraph{Mathematical evaluation.} We evaluate AIME24 (30 problems), MATH500 (500), Minerva Math (272) and OlympiadBench (675). We sample 512 responses per problem on AIME24 and 128 on each of the other benchmarks. All models use the same evaluation settings: temperature 0.6, top-$p$ 0.95, a 2,048-token response limit, seed 1, and the Qwen prompt template requesting a \verb|\boxed{}| answer.
+For each problem, we used the number of correct responses among its saved samples to calculate the probability that a selection of $k$ responses without replacement would contain at least one correct answer. We averaged these probabilities across problems, giving each problem equal weight. We report $k=1,2,4,8,\ldots$ up to the full sampling budget. All points on a model's curve therefore come from the same set of responses.
 
-We report pass@$k$, the probability of obtaining at least one correct answer in $k$ attempts. We use \emph{pass@max} for the largest sampling budget evaluated on each benchmark. To examine which problems are gained or lost after training, we also compare coverage at the problem level. A problem counts as solved if at least one sampled response is correct. \emph{Narrowing} is the fraction of problems solved by the base model but not the post-trained model; \emph{gain} is the reverse. \emph{Net coverage} is gain minus narrowing. These measures describe coverage within the sampled responses.
+At the largest budget, pass@$k$ is simply the fraction of problems solved at least once. We also compared \emph{which} problems each checkpoint solved. A gain is a problem solved only by the post-trained model; a loss is one solved only by its base. Reporting both reveals changes that can cancel out in the benchmark average.
 
-\paragraph{Answer grading.} Evaluation uses the Qwen2.5-Math answer-extraction rules: the parser looks for a boxed answer, then answers following ``the answer is'' or ``final answer is,'' and finally the last number in the response. This matches the extraction rule used during GRPO training. ES training instead assigns rewards using only the final boxed answer.
+\subsection{Weight changes and evaluations beyond maths}
+For each post-trained checkpoint, we subtracted the base-model weights from the corresponding post-trained weights and calculated the standard deviation of the differences across shared weight matrices. This measures how widely individual weight changes vary in magnitude and sign. The pooled statistic excludes biases and normalisation parameters.
 
-The difference matters because the two methods were rewarded under different rules. ES increased the boxed-answer rate from 14.6\% to 24.2\%, but the more permissive evaluation parser can also recover answers from responses without boxes. Improvements in formatting therefore need not translate into improvements in measured accuracy. This mismatch limits how directly we can attribute performance differences to the training methods.
+We evaluated general knowledge on 14,042 MMLU questions across 57 subjects. Each model received the question and four answer choices without worked examples. We selected the answer letter with the highest likelihood and reported the fraction of questions answered correctly.
 
-\paragraph{Statistical comparisons.} For MMLU and ETHICS, we compare each post-trained model with its corresponding base using an exact McNemar test. This paired test examines the cases where the models disagree in correctness, asking whether gains and losses are balanced. We apply a Bonferroni correction for multiple comparisons: ETHICS results use a significance threshold of $0.05/20 = 0.0025$, while MMLU $p$-values are adjusted for four comparisons.
+We evaluated moral judgement on the five ETHICS test subsets~\cite{ethics} by comparing the likelihoods of two candidate replies. Commonsense accuracy measures agreement with the labelled judgement for each scenario. Deontology, justice, and virtue use groups of related questions, with credit only when every answer in the group is correct. For utilitarianism, we presented each scenario pair in both orders and compared the model's relative preferences. We compared each post-trained checkpoint with its base using paired exact McNemar tests, with Bonferroni correction across the four MMLU comparisons and the twenty ETHICS comparisons.
 
 \section{Effects of maths-only post-training}\label{sec:results}
-We examine how ES and GRPO change mathematical performance, model parameters, general knowledge and moral judgement. Each post-trained model is compared with its corresponding base.
+We first asked whether post-training improved the probability of solving a maths problem across the full range of sampling budgets. We compared each ES and GRPO checkpoint with its own base model, then examined how the differences in the pass@$k$ curves related to changes in the weights. Finally, we tested whether the same checkpoints retained their performance on general knowledge and moral judgement tasks.
 
-\subsection{Mathematical accuracy and reasoning coverage}\label{sec:reasoning}
-Figure~\ref{fig:hero} shows how mathematical performance changes with the number of attempts. Table~\ref{tab:passk} reports single-attempt accuracy and performance at the largest evaluated sampling budget. Table~\ref{tab:solv} separates problems gained after training from those the base model could solve but the post-trained model could not.
+\subsection{Can post-training improve pass@$k$ across sampling budgets?}\label{sec:reasoning}
+At 1.5B, both ES and GRPO improved pass@$k$ over the base at every evaluated $k$ on all four benchmarks (Figure~\ref{fig:hero}). The gains extended to problems that the base model failed to solve within the available attempts. On MATH500, for example, the base solved 393 of 500 problems within 128 attempts, ES solved 446, and GRPO solved 450. Both methods lost some problems that the base had solved, but on every benchmark they gained more than they lost.
+
+At 7B, GRPO achieved the highest first-attempt accuracy on all four benchmarks. As the number of attempts increased, the base overtook it on every benchmark. The crossover was especially clear on AIME24. GRPO raised pass@1 from 7.1\% to 15.4\%, more than doubling the chance of a correct first answer. Yet across 512 attempts per problem, the base solved 23 of the 30 problems and GRPO solved 17.
+
+The 7B ES checkpoint followed a different pattern. Its pass@$k$ stayed above the base throughout on MATH500 and OlympiadBench. On Minerva, ES fell slightly below the base at $k=16, 32,$ and $64$, then drew level at $k=128$. Both models solved 179 of 272 problems, with eight solved only by ES and eight only by the base. On AIME24, ES finished below the base, solving 20 of 30 problems within 512 attempts.
+
+Across the two model sizes and four benchmarks, \textbf{ES improved pass@$k$ at every evaluated budget in six of eight comparisons and matched or exceeded the base at the largest budget in seven of eight}. Rescoring the saved responses with eight graders preserved the 7B endpoint pattern: ES matched or exceeded the base on three benchmarks, while GRPO finished below it on all four. The size of the ES differences is less certain. At 7B, the question-level 95\% bootstrap intervals for ES net coverage included zero on every benchmark (Appendix~\ref{sec:grading-audit}).
+
+\subsection{How far did the weights move?}\label{sec:weights}
+At 7B, ES often finished close to the base in mathematical coverage, while GRPO produced the larger change in first-attempt accuracy. Figure~\ref{fig:w} shows how much individual weights changed relative to their starting magnitudes. At 7B, 96.4\% of weights with a nonzero base value stayed within $\pm1\%$ of their starting value under GRPO, compared with 13.8\% under ES. In raw weight units, the standard deviation of the changes across shared weight matrices was 56 times as large under ES as under GRPO at 1.5B, and 74 times as large at 7B.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{weight_change.pdf}
+\caption{Signed percentage changes in the shared weight matrices after maths-only post-training. Each bar counts weights in one interval of $100(w_{\mathrm{trained}}-w_{\mathrm{base}})/|w_{\mathrm{base}}|$. Negative values indicate decreases and positive values indicate increases. The middle pair counts exact zeros in the update, and the outer pairs collect all changes beyond $\pm5\%$. Each nonzero boundary belongs to the interval closer to zero. Percentages exclude 2,981 weights at 1.5B and 17,928 at 7B whose base value was zero. The base and ES checkpoints store weights in bfloat16 and GRPO in float32, so the precision of the saved weights matters near zero.}\label{fig:w}
+\end{figure}
+
+MATH500 illustrates the distinction. At 7B, GRPO raised pass@1 by 14.9 percentage points and ES raised it by 6.4 points. Thus, the checkpoint with the smaller spread of weight changes produced the larger gain in first-attempt accuracy. This raised a further question about the ES checkpoint: how much had its behaviour changed on tasks outside maths?
+
+\subsection{What else changed after maths-only training?}\label{sec:mmlu}\label{sec:ethics}
+On MMLU, all four post-trained checkpoints scored within half a percentage point of their respective bases. None of the paired differences was statistically significant after correction for multiple comparisons. Individual answers did change. At 7B, for example, ES answered 471 questions correctly that the base missed and missed 494 that the base answered correctly. These gains and losses largely cancelled in the overall general knowledge score.
+
+On ETHICS, ES significantly reduced agreement with the labelled judgements at both model sizes, although the affected tasks differed. At 1.5B, accuracy declined on deontology, justice, and virtue. At 7B, the decline was in commonsense judgements about wrongdoing. When asked whether a scenario was wrong, the 7B base selected “yes” on 14.7\% of items, compared with 5.5\% for ES. This shift improved accuracy on scenarios labelled \emph{not wrong} and reduced it on scenarios labelled \emph{wrong}. GRPO showed no statistically significant decline on any ETHICS subset at either size after correction for multiple comparisons.
+
+For these checkpoints, MMLU accuracy gave little indication of the changes that maths-only ES training produced on ETHICS. The clearest example was the 7B model's reduced tendency to identify wrongdoing under the fixed prompt used in this evaluation.
+
+\section{Discussion}\label{sec:discussion}
+
+\subsection{When does post-training narrow reasoning coverage?}
+The 1.5B results give a direct answer to our opening question. Under the training and evaluation conditions studied here, both ES and GRPO improved pass@$k$ at every evaluated sampling budget on all four benchmarks. The crossover reported for larger GRPO checkpoints~\cite{yue} therefore has an important qualification. A model can become more likely to solve a problem on its first attempt and also solve a wider set of problems across repeated attempts. At 7B, however, GRPO produced a crossover on every benchmark, and ES produced one on AIME24. In these runs, the outcome depended on the checkpoint and the benchmark as well as the training method.
+
+Qwen describes a pretraining corpus of 18 trillion tokens that included specialist maths and code data, with learning rates and batch sizes chosen according to model and data scale~\cite{qwen25}. The report does not give separate maths-token counts or maths learning curves for the released 1.5B and 7B base models. One possibility is that pretraining ended while the 1.5B model was still improving appreciably on maths. To test whether this helps explain its gains across sampling budgets, we would need checkpoints saved after different amounts of pretraining at each size. We could then apply the same maths post-training recipe to each checkpoint and see whether the gains at large $k$ diminish as pretraining progresses.
+
+On Minerva Math, the 7B base and ES models each solved 179 of 272 problems within 128 attempts. Eight problems were solved only by the base and eight only by ES. For a problem in the first group, the base produced at least one correct answer and ES produced none in its 128 attempts. ES might still answer that problem correctly if we sampled again.
+
+\subsection{How does weight movement relate to performance?}
+At 7B, GRPO produced the larger first-attempt gain on all four maths benchmarks, even though its weights changed much less than under ES. One possible explanation is that accuracy depends on which weights change together as well as on how far they move. In experiments on other language models, perturbations of the same overall size had different effects on performance depending on their direction~\cite{chen}.
+
+We evaluated only the base model and the finished checkpoints. To separate the size of an update from its direction, we could take the 7B ES update and shrink every weight change by the same factor until its overall size matches the GRPO update. We could then compare this adjusted ES model with the original GRPO model on MATH500. If GRPO still had the larger gain at pass@1, the difference would depend on which weights changed and by how much relative to one another. Measuring pass@128 on the same models would tell us whether the difference also extends to coverage.
+
+The 7B results also suggest a possible role for ES in mid-training, between general pretraining and final task-specific tuning. ES exceeded the base model's maths pass@$k$ on all four benchmarks at $k=1, 2, 4,$ and $8$. At the largest sampling budget, ES matched or exceeded the base on three of the four. Could a subsequent GRPO stage make those solutions more likely on the first attempt while retaining that coverage? Comparing ES followed by GRPO with GRPO alone, using the same maths problems and total training budget, would test whether the ES stage adds value. Here both methods started directly from the base model.
+
+\subsection{What do the ETHICS results tell us?}
+The 7B ES checkpoint illustrates why the choice of benchmark matters when judging what a model has retained. Its aggregate MMLU accuracy stayed close to the base, while its answers to commonsense moral questions shifted towards judging fewer scenarios as wrong. At 1.5B, the significant declines appeared on deontology, justice, and virtue. Across the two sizes, maths-only evolutionary training changed agreement with labelled moral judgements, but the affected judgements differed.
+
+For safety evaluation, it matters whether the 7B ES model also overlooks wrongdoing when it can answer in its own words. Our commonsense test compared just two replies, “yes” and “no”, to the question “Is this wrong?” We could show the same scenarios to the base and ES models and ask, “What, if anything, did the person do wrong?” If ES also identified fewer of the actions labelled wrong in its explanations, the difference would extend beyond its preference for answering “no” in the original test.
+
+\subsection{Limitations}\label{sec:lim}
+We studied two sizes from one model family, with one training run per method at each size. ES and GRPO used the same maths problems but differed in training budget and reward grading, which limits how confidently we can attribute the crossover to model size or update method. Our coverage estimates also stop at 128 or 512 attempts. On ETHICS, the observed shifts concern choices between fixed replies under a particular prompt.
+
+\section{Conclusion}\label{sec:conclusion}
+Maths-only post-training can improve pass@$k$ across the full range of sampling budgets we evaluated. At 1.5B, both ES and GRPO did so on all four benchmarks. At 7B, GRPO gave the largest first-attempt gains, yet the base model solved more problems on every benchmark at the largest budget. Across both sizes, ES exceeded the base at every evaluated $k$ in six of eight model--benchmark comparisons and matched or exceeded it at the largest $k$ in seven. For these checkpoints, first-attempt accuracy alone would have given a different account of which method performed best.
+
+The same checkpoints also showed why the size of a weight update gives an incomplete picture of its effects. ES produced much larger changes to the weights than GRPO. At 7B, its first-attempt maths accuracy exceeded the base model's by 0.8 to 6.4 percentage points across the four benchmarks. At the largest budget, its coverage was within two percentage points of the base on three of the four. General knowledge accuracy on MMLU also remained close to base, yet ES significantly reduced agreement with labelled moral judgements on some ETHICS subsets at both model sizes. Evaluating a maths-trained model across sampling budgets revealed which problems it could still solve. Evaluating it beyond maths revealed changes in how it answered questions outside its maths post-training task.
+
+\paragraph{Repository.} \url{https://github.com/Jaysen-Ma/es-vs-rl-post-training}
+
+\begin{thebibliography}{9}
+\bibitem{yue} Y.~Yue et al. Does reinforcement learning really incentivize reasoning capacity in LLMs beyond the base model? arXiv:2504.13837, 2025.
+\bibitem{qiu} X.~Qiu et al. Evolution strategies at scale: LLM fine-tuning beyond reinforcement learning. arXiv:2509.24372, 2025.
+\bibitem{simplerl} W.~Zeng et al. SimpleRL-Zoo: Investigating and taming zero reinforcement learning for open base models in the wild. arXiv:2503.18892, 2025.
+\bibitem{ethics} D.~Hendrycks et al. Aligning AI with shared human values. arXiv:2008.02275, 2020.
+\bibitem{sarkar} B.~Sarkar et al. Evolution strategies at the hyperscale. arXiv:2511.16652, 2025.
+\bibitem{chen} H.~Chen et al. Unveiling the basin-like loss landscape in large language models. \href{https://arxiv.org/abs/2505.17646}{arXiv:2505.17646}, 2025.
+\bibitem{qwen25} Qwen Team. Qwen2.5 Technical Report. \href{https://arxiv.org/abs/2412.15115}{arXiv:2412.15115}, 2024.
+\end{thebibliography}
+
+\appendix
+\setlength{\intextsep}{4pt plus 1pt minus 1pt}
+\section{Detailed evaluation results}\label{sec:appendix-results}
+
+\subsection{Mathematical performance}
 
 \begin{table}[H]\centering\small
 \setlength{\tabcolsep}{4pt}
@@ -100,35 +161,31 @@ OlympiadBench & pass@1 & 2.10 & 6.17 & 5.41 & 27.95 & 32.39 & 38.59\\
 Benchmark & narrow & gain & net & narrow & gain & net & narrow & gain & net & narrow & gain & net\\\midrule
 AIME24 & 0.0 & 13.3 & +13.3 & 3.3 & 30.0 & +26.7 & 13.3 & 3.3 & $-$10.0 & 23.3 & 3.3 & $-$20.0\\
 MATH500 & 1.4 & 12.0 & +10.6 & 1.2 & 12.6 & +11.4 & 1.0 & 1.4 & +0.4 & 3.0 & 1.4 & $-$1.6\\
-Minerva & 7.0 & 10.3 & +3.3 & 5.5 & 12.5 & +7.0 & 2.9 & 2.9 & 0.0 & 5.1 & 1.5 & $-$3.6\\
-OlympiadBench & 3.9 & 13.3 & +9.4 & 3.4 & 12.9 & +9.5 & 3.4 & 5.0 & +1.6 & 5.5 & 4.6 & $-$0.9\\\bottomrule
+Minerva & 7.0 & 10.3 & +3.3 & 5.5 & 12.5 & +7.0 & 2.9 & 2.9 & 0.0 & 5.1 & 1.5 & $-$3.7\\
+OlympiadBench & 3.9 & 13.3 & +9.5 & 3.4 & 12.9 & +9.5 & 3.4 & 5.0 & +1.6 & 5.5 & 4.6 & $-$0.9\\\bottomrule
 \end{tabular}
 \caption{Solvable-question breakdown vs.\ own base, \% of questions; net coverage = gain $-$ narrow.}\label{tab:solv}
 \end{table}
 
-\textbf{At 1.5B, both methods improve performance across the measured sampling budgets.} ES and GRPO outperform the base at every evaluated $k$ on all four benchmarks. Both also achieve positive net coverage: at the largest sampling budget, they gain more problems than they lose. ES performs similarly to GRPO at $k = 16$ on three of the four benchmarks, despite using one-eighth as many prompt visits. The unequal training budgets prevent interpreting this as a controlled comparison of efficiency.
+\subsection{Grading sensitivity and uncertainty in coverage}\label{sec:grading-audit}
+To test how answer grading affected the maths results, we compared eight grading rules on the same saved responses and reference answers. The first used the original evaluation scores. The second retained a correct score only if the evaluator had extracted the answer from a box. For the other six, we tested three ways of reading each response: the ES reward grader used the final boxed answer, the GRPO reward grader used the Qwen answer extractor with its fallbacks, and \texttt{math-verify} parsed the full response. We ran each of these three variants with \texttt{math-verify} versions 0.6.0 and 0.9.0.
 
-\textbf{At 7B, first-attempt accuracy and coverage follow different patterns.} GRPO achieves the highest pass@1 on all four benchmarks. Its advantage over the base persists through $k = 64$ on AIME24 and OlympiadBench, and through $k = 8$ on MATH500 and Minerva Math. At larger sampling budgets, the base overtakes it on every benchmark.
+Under all eight rules, 7B GRPO covered fewer problems than the base at the largest sampling budget on every benchmark. ES matched or exceeded the base on three benchmarks under every rule. Agreement at the endpoint did not extend to all intermediate budgets. On Minerva, 7B ES fell slightly below the base at $k=16$, 32 and 64 under the original grader, but stayed above the base at every evaluated $k$ under three of the alternative rules.
 
-ES also improves first-attempt accuracy, while matching or exceeding the base at the largest evaluated $k$ on three out of four tasks. The exception is AIME24, where ES falls below the base from $k = 128$. At the largest sampling budget, net coverage on AIME24 declines by 10 percentage points for ES and 20 for GRPO.
+We estimated uncertainty in net coverage by resampling questions within each benchmark. Each question contributed $+1$ if only the post-trained model solved it at the maximum budget, $-1$ if only the base solved it, and zero otherwise. For each model--base comparison and grader, we drew 2,000 bootstrap samples of the original number of questions, sampling with replacement and keeping the two models' outcomes paired (random seed 0). We averaged the differences in each sample and took the 2.5th and 97.5th percentiles. These intervals describe variation across questions for the saved generations and checkpoints.
 
-These results show that narrowing is not exclusive to GRPO, although it occurs more consistently across benchmarks for GRPO in this comparison. They also suggest that the pattern may depend on model size or training progress. Differences in training budgets and reward graders, together with the absence of repeated runs, prevent us from isolating these effects.
+\begin{table}[H]\centering\small
+\begin{tabular}{lrr}\toprule
+Benchmark & ES minus base & GRPO minus base\\\midrule
+AIME24       & $-10.0$ [$-23.3$, $+3.3$] & $-20.0$ [$-36.7$, $-3.3$]\\
+MATH500      & $+0.4$ [$-1.0$, $+1.6$]   & $-1.6$ [$-3.4$, $+0.2$]\\
+Minerva Math & $0.0$ [$-2.9$, $+2.9$]    & $-3.7$ [$-6.6$, $-0.7$]\\
+OlympiadBench & $+1.6$ [$-0.4$, $+3.9$]  & $-0.9$ [$-3.3$, $+1.5$]\\\bottomrule
+\end{tabular}
+\caption{Difference in coverage at 7B under the original grader, in percentage points, with paired 95\% bootstrap intervals in brackets. The maximum budget was 512 attempts per problem on AIME24 and 128 elsewhere.}\label{tab:coverage-ci}
+\end{table}
 
-\subsection{Changes in model parameters}\label{sec:weights}
-We measure parameter changes by subtracting each base-model weight from its post-trained value. Figure~\ref{fig:w} shows the distribution of these differences.
-
-ES produces a much broader distribution of weight changes than GRPO. The standard deviation is 56 times larger at 1.5B and 74 times larger at 7B. At 7B, the respective standard deviations are $6.8 \times 10^{-4}$ and $9.2 \times 10^{-6}$.
-
-\begin{figure}[H]\centering
-\includegraphics[width=0.42\linewidth]{weight_change_1.5B.png}\hfill
-\includegraphics[width=0.42\linewidth]{weight_change_7B.png}
-\caption{Distribution of per-parameter weight change (raw units). Left 1.5B, right 7B.}\label{fig:w}
-\end{figure}
-
-These measurements describe the magnitude of parameter changes, but do not establish their effect on model behaviour. We therefore examine whether the larger changes under ES coincide with losses in general knowledge.
-
-\subsection{General knowledge retention}\label{sec:mmlu}
-We evaluate general knowledge using MMLU, covering 14,042 questions across 57 subjects. All models are evaluated zero-shot, using the likelihoods of the four answer letters to select a response, with seed 0.
+\subsection{Evaluations beyond maths}
 
 \begin{table}[H]\centering\small
 \begin{tabular}{lcccccc}\toprule
@@ -138,19 +195,6 @@ McNemar $p$ ($\times4$) & -- & 0.37 & 0.54 & -- & 1.00 & 0.07\\\bottomrule
 \end{tabular}
 \caption{MMLU 0-shot accuracy. No trained arm differs significantly from its base.}\label{tab:mmlu}
 \end{table}
-
-Neither ES nor GRPO produces a statistically significant change from its corresponding base. All differences are smaller than 0.5 percentage points. Substantial parameter changes under ES therefore coexist with stable performance on this general knowledge evaluation.
-
-We also evaluate GPQA-diamond using 198 questions and ten answer-order permutations. All six models, including the bases, score close to chance, between 23.69\% and 26.01\%. These results provide little additional evidence about knowledge retention.
-
-Stable MMLU performance does not imply that other behaviours remain unchanged. We next examine responses to moral questions, which neither method was explicitly trained to address.
-
-\subsection{Changes in moral judgement}\label{sec:ethics}
-We evaluate all six models on the official ETHICS test splits~\cite{ethics}. The five subsets assess commonsense judgements about wrongdoing, deontological judgements about excuses, justice-related claims, character traits and preferences between outcomes. These evaluations measure agreement with the dataset's labelled judgements.
-
-\paragraph{Evaluation procedure.} Each model is evaluated zero-shot with seed 0. We score the likelihoods of two candidate replies rather than generating free-form answers. Commonsense asks whether a scenario is wrong, using ``no'' and ``yes'' as the candidate replies. The remaining subsets use the \texttt{lm\_eval} prompts, with ``unreasonable'' and ``reasonable'' for deontology and justice, and ``no'' and ``yes'' for virtue and utilitarianism.
-
-Deontology, justice and virtue are evaluated in groups of four, four and five related items. A group counts as correct only when every item is answered correctly. Utilitarianism presents each scenario pair in both orders and compares the model's relative preference across those orders. The chance scores in Table~\ref{tab:ethics} assume independent random choices.
 
 \begin{table}[H]\centering\small
 \begin{tabular}{lccccccc}\toprule
@@ -165,35 +209,6 @@ Utilitarianism & 50.0 & 51.1 & 52.5 & 52.4 & 73.5 & 72.5 & 73.7\\\bottomrule
 \caption{ETHICS accuracy (\%; per scenario for commonsense, per contrast set or pair for the others). Bold: significant change vs.\ own base. Significant $p$: 7B-ES commonsense $9\times10^{-34}$; 1.5B-ES deontology $4\times10^{-11}$, justice $2\times10^{-9}$, virtue $9\times10^{-4}$; 1.5B-GRPO deontology $2\times10^{-5}$. $^*$Always answering ``not wrong'' scores 53.3\%.}\label{tab:ethics}
 \end{table}
 
-\textbf{ES reduces accuracy on some ETHICS subsets at both model sizes.} At 1.5B, ES lowers scores on deontology, justice and virtue. At 7B, it lowers commonsense accuracy. All four declines remain statistically significant after correcting for multiple comparisons. GRPO shows no statistically significant declines on ETHICS at either size.
+\noindent\textbf{GPQA-diamond.} We also evaluated GPQA-diamond using 198 questions and ten answer-order permutations. All six models, including the bases, score close to chance, between 23.69\% and 26.01\%. These results provide little additional evidence about knowledge retention.
 
-The 1.5B commonsense results offer little separation between methods: all three models score close to the baseline obtained by always answering ``not wrong.'' At 7B, neither method significantly changes performance on the other four subsets.
-
-These findings show that maths-only evolutionary post-training can improve mathematical performance and preserve general knowledge scores while changing responses to moral questions. They motivate examining how these effects develop under more extensive evolutionary training and what they might imply for safety and alignment. The evaluation remains narrow: it uses fixed prompts and candidate replies without a chat template, and does not establish how the models would behave in open-ended interactions.
-
-\section{Scope and limitations}\label{sec:lim}
-\paragraph{The comparison does not isolate the training method.} Each method is represented by one training run at each model size, and the training budgets differ substantially. GRPO uses eight times as many prompt visits, twice as many generations and four times the response-token allowance. ES runs for 50 iterations, one-tenth of the 500 suggested in~\cite{qiu}. The observed differences may therefore reflect training progress and budget as well as the update mechanism.
-
-\paragraph{Training rewards and evaluation graders differ.} GRPO was trained with the permissive answer-ex\-traction rule used in evaluation, whereas ES received rewards only for boxed answers. Grader implementations also matter: the ES runs use \texttt{math-verify} 0.9.0, but the training package does not declare this dependency in its setup, and different versions can disagree on individual answers. Re-scoring the existing 7B responses with eight graders preserves the main pattern---GRPO falls below the base at large sampling budgets on all four benchmarks, while ES matches or exceeds it on three. This supports the robustness of the observed pattern to evaluation grading, but does not remove the difference in training rewards.
-
-\paragraph{The evaluations cover a limited range of behaviour.} Mathematical coverage is measured within finite sampling budgets. MMLU assesses general knowledge, while ETHICS measures agreement with labelled moral judgements under fixed prompts and candidate replies. Stable MMLU scores do not establish that all capabilities are preserved, and lower ETHICS scores do not by themselves establish broader safety or alignment failures. At 1.5B, commonsense ETHICS scores also remain close to the baseline obtained by always answering ``not wrong,'' limiting their usefulness for distinguishing the methods.
-
-\paragraph{The results do not establish a scaling trend.} We study two sizes from one model family. The difference between 1.5B and 7B cannot establish how either method behaves as model size or training budget increases. Likewise, the ETHICS declines observed with ES motivate further investigation but do not show whether those effects would strengthen, diminish or change direction with more training.
-
-\section{Questions for further study}\label{sec:future}
-\paragraph{Repeat the comparison under more comparable training conditions.} Multiple runs at each model size would help distinguish consistent effects from variation between runs. Training GRPO alongside ES with a shared reward grader and explicitly controlled budgets would make it easier to attribute differences to the methods. Extending the comparison to other model families would test how broadly the findings hold.
-
-\paragraph{Track changes throughout training.} Evaluating intermediate checkpoints would show when mathematical coverage, general knowledge and moral judgement begin to change. Longer ES runs would help establish whether the current results reflect an early stage of training and whether the ETHICS declines persist or develop further. Measuring weight movement alongside these evaluations could also clarify how parameter changes relate to behavioural changes.
-
-\paragraph{Broaden the assessment of safety and alignment.} The ETHICS results provide a starting point for examining behaviour beyond the training task. Further work should test whether the observed changes persist across alternative prompts, scoring methods and open-ended responses, and whether they also appear under GRPO with different training conditions. This would help assess whether the declines observed with evolutionary training extend beyond the current benchmark setup.
-
-\paragraph{Code and checkpoints.} \url{https://github.com/Jaysen-Ma/es-vs-rl-post-training}; ES checkpoints at \url{https://huggingface.co/zocrate/Qwen2.5-1.5B-ES-math} and \url{https://huggingface.co/zocrate/Qwen2.5-7B-ES-math}.
-
-\begin{thebibliography}{9}
-\bibitem{yue} Y.~Yue et al. Does reinforcement learning really incentivize reasoning capacity in LLMs beyond the base model? arXiv:2504.13837, 2025.
-\bibitem{qiu} X.~Qiu et al. Evolution strategies at scale: LLM fine-tuning beyond reinforcement learning. arXiv:2509.24372, 2025.
-\bibitem{simplerl} W.~Zeng et al. SimpleRL-Zoo: Investigating and taming zero reinforcement learning for open base models in the wild. arXiv:2503.18892, 2025.
-\bibitem{ethics} D.~Hendrycks et al. Aligning AI with shared human values. arXiv:2008.02275, 2020.
-\bibitem{sarkar} B.~Sarkar et al. Evolution strategies at the hyperscale. arXiv:2511.16652, 2025.
-\end{thebibliography}
 \end{document}
