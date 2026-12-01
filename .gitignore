@@ -91,6 +91,7 @@ wandb/
 !/results/ethics/summary.csv
 !/results/ethics/rest_summary.csv
 !/results/weights/
+!/results/weights/signed_change_counts.csv
 !/results/weights/figures/
 !/results/weights/figures/weight_change_*.png
 

@@ -104,14 +104,15 @@ checks on Python 3.10 and 3.12.
 | Other four ETHICS summaries | `uv run --locked --group analysis es-capacity-ethics --results-dir PATH --subset rest` | `PATH/ARM/rest_samples.jsonl` for each model arm |
 | GPQA summaries | `uv run --locked --group analysis es-capacity-gpqa summarize --results-dir PATH --out OUTPUT --pair 7B-ES:7B-base` | Saved GPQA seed-sweep results and samples |
 | GPQA tables | `uv run --locked --group analysis es-capacity-gpqa tables --results-dir PATH` | Reduced GPQA CSV files |
-| Weight-change plots | `uv run --locked --group analysis es-capacity-weights --scale 7B --results-dir PATH --out OUTPUT` | `PATH/SCALE-ES/` and `PATH/SCALE-RL/`, each containing `stats.csv` and `hist.csv` |
+| Paper’s signed weight-change figure | `uv run --locked --group analysis python scripts/plot_weight_figure.py` | The committed `results/weights/signed_change_counts.csv` |
+| Supplementary weight-change plots | `uv run --locked --group analysis es-capacity-weights --scale 7B --results-dir PATH --out OUTPUT` | `PATH/SCALE-ES/` and `PATH/SCALE-RL/`, each containing `stats.csv` and `hist.csv` |
 
 The [results index](../results/README.md) describes the committed evaluation
-summaries: pass@k JSONs/plots, MMLU scores and the two ETHICS tables. These compact
+summaries: pass@k JSONs/plots, MMLU scores, the two ETHICS tables and signed weight-change counts. These compact
 files contain aggregate results, not benchmark questions or generated answers.
 They are included in a Git clone, not the wheel or source distribution.
 
-The figure command overwrites `writeup/figures/hero_passk.png` and
+The pass@k figure command overwrites `writeup/figures/hero_passk.png` and
 `writeup/figures/hero_passk.pdf`. Its numerical inputs are committed, but rendered
 files can differ across plotting environments. The synthetic example also works
 from included data. Recomputing MMLU/ETHICS statistics and pass@k curves from
@@ -340,12 +341,14 @@ existing files of the same names:
 - `delta_by_module_SCALE.png`: changes and their sizes by module.
 - `delta_by_depth_SCALE.png`: change size against transformer layer index.
 
-To reproduce Figure 2 of the manuscript, use the saved CSVs for both model sizes.
-From the repository root, run the following command to write the two-panel vector
-figure to `writeup/figures/weight_change.pdf`.
+Figure 2 uses paired base and post-trained weights. For each shared matrix entry
+with a nonzero base weight, compute `p = 100 * (trained - base) / abs(base)`.
+The committed CSV gives raw counts for each signed interval and records the
+number of zero base weights separately. To redraw the figure from a clone,
+run this command from the repository root. It writes `writeup/figures/weight_change.pdf`.
 
 ```bash
-uv run --locked --group analysis python scripts/plot_weight_figure.py /data/weight-comparisons
+uv run --locked --group analysis python scripts/plot_weight_figure.py
 ```
 
 Histogram reconstruction and numerical helpers live in

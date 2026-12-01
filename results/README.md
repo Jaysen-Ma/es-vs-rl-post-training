@@ -15,6 +15,7 @@ in-training evaluations stay local and are not part of this public results tree.
 | [mmlu/scores.csv](mmlu/scores.csv) | Six model scores, sample counts and paired comparisons |
 | [ethics/summary.csv](ethics/summary.csv) | Commonsense results for all six models |
 | [ethics/rest_summary.csv](ethics/rest_summary.csv) | Deontology, justice, virtue and utilitarianism results for all six models |
+| [weights/signed_change_counts.csv](weights/signed_change_counts.csv) | Parameter counts in each signed percentage-change interval for Figure 2, including a separate count for zero base weights |
 | [weights/figures](weights/figures/) | Supplementary checkpoint-weight comparison figures |
 
 These are existing study results. The pass@k files were moved without numerical
